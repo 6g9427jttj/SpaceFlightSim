@@ -1,0 +1,48 @@
+import { altitude } from '../core/bodies.js';
+import { elements } from '../core/orbit.js';
+import { deltaV } from '../core/vessel.js';
+import { effectiveWarp } from '../core/sim.js';
+import { len, dot } from '../core/vec.js';
+
+const ASSIST = { off: 'aus', hold: 'Lage halten', prograde: 'prograd', retrograde: 'retrograd' };
+
+export function distance(m) {
+  if (!Number.isFinite(m)) return '–';
+  const a = Math.abs(m);
+  if (a < 10000) return `${Math.round(m)} m`;
+  if (a < 1e6) return `${(m / 1000).toFixed(1)} km`;
+  return `${Math.round(m / 1000).toLocaleString('de-DE')} km`;
+}
+
+export function createHud(root) {
+  const field = (name) => root.querySelector(`[data-hud="${name}"]`);
+  const cache = new Map();
+  const set = (name, text) => {
+    if (cache.get(name) === text) return;
+    cache.set(name, text);
+    field(name).textContent = text;
+  };
+
+  return function update(sim) {
+    const s = sim.state;
+    const body = sim.system[s.body];
+    const R = len(s.r);
+    const el = elements(body.mu, s.r, s.v);
+    const landed = s.status !== 'flying';
+    set('body', body.name);
+    set('altitude', distance(altitude(body, s.r)));
+    set('speed', `${len(s.v).toFixed(1)} m/s`);
+    set('vertical', `${(dot(s.r, s.v) / R).toFixed(1)} m/s`);
+    set('sideways', `${Math.abs((s.r.x * s.v.y - s.r.y * s.v.x) / R).toFixed(1)} m/s`);
+    set('apoapsis', landed ? '–' : distance(el.apoapsis - body.radius));
+    set('periapsis', landed ? '–' : distance(el.periapsis - body.radius));
+    set('throttle', `${Math.round(s.throttle * 100)} %`);
+    set('fuel', `${Math.round(s.stages[0].fuel)} kg`);
+    const dv = deltaV(s.stages);
+    set('deltav', `${Math.round(dv.reduce((a, b) => a + b, 0))} m/s`);
+    set('stages', dv.map((v, i) => `${i + 1}: ${Math.round(v)}`).join(' · '));
+    set('warp', `${effectiveWarp(s).toLocaleString('de-DE')}×`);
+    set('assist', ASSIST[s.assist]);
+    set('message', s.status === 'crashed' ? `${s.message}. R: Neustart, L: Autosave laden` : s.message);
+  };
+}

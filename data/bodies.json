@@ -1,0 +1,4 @@
+{
+  "home": { "name": "Heimat", "radius": 600000, "surfaceGravity": 9.81 },
+  "moon": { "name": "Mond", "radius": 200000, "surfaceGravity": 1.6, "orbitRadius": 12000000, "phase": 1.9 }
+}

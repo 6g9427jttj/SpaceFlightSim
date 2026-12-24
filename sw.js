@@ -1,0 +1,37 @@
+// Offline play: serve from the cache, refresh it in the background.
+const CACHE = 'spaceflightsim-v1';
+const FILES = [
+  './', 'index.html', 'css/style.css', 'data/bodies.json', 'data/parts.json',
+  'js/main.js',
+  'js/core/vec.js', 'js/core/loop.js', 'js/core/bodies.js', 'js/core/orbit.js',
+  'js/core/coast.js', 'js/core/vessel.js', 'js/core/sim.js',
+  'js/render/world.js', 'js/input/keyboard.js', 'js/ui/hud.js', 'js/storage/saves.js',
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('spaceflightsim-') && k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET' || new URL(event.request.url).origin !== location.origin) return;
+  event.respondWith(caches.open(CACHE).then(async (cache) => {
+    const hit = await cache.match(event.request, { ignoreSearch: true });
+    const fresh = fetch(event.request).then((res) => {
+      if (res.ok) cache.put(event.request, res.clone());
+      return res;
+    });
+    if (hit) {
+      event.waitUntil(fresh.catch(() => {}));
+      return hit;
+    }
+    return fresh;
+  }));
+});
