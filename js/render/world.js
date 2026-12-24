@@ -1,7 +1,8 @@
 // Draws the world. Everything is made camera-relative before it reaches the canvas.
 import { vec, add, sub, len, polar, angleOf, wrapAngle } from '../core/vec.js';
 import { bodyState } from '../core/bodies.js';
-import { elements, propagate } from '../core/orbit.js';
+import { elements } from '../core/orbit.js';
+import { visualStack } from '../core/design.js';
 
 export const MIN_MPP = 0.05;
 export const MAX_MPP = 50000;
@@ -11,7 +12,7 @@ const LOOK = {
 };
 const MAX_PIXEL_RATIO = 2;
 
-export function createRenderer(canvas) {
+export function createRenderer(canvas, catalog) {
   const ctx = canvas.getContext('2d');
   const stars = document.createElement('canvas');
   let width = 0, height = 0, ratio = 1;
@@ -151,15 +152,61 @@ export function createRenderer(canvas) {
     if (leg.event?.type === 'zone') marker(add(centre, leg.event.state.r), 'Begegnung', '#ffd166');
   }
 
-  function drawShip(ship, position) {
+  // The stack in metres; the ship's position is its bottom.
+  function drawStack(ship) {
+    let base = 0;
+    let legs = false;
+    for (const id of visualStack(ship.stages)) {
+      const h = catalog.parts[id].h;
+      const box = (width, color) => { ctx.fillStyle = color; ctx.fillRect(-width / 2, -base - h, width, h - 0.08); };
+      const trapezoid = (bottom, top, color) => {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(-bottom / 2, -base);
+        ctx.lineTo(-top / 2, -base - h);
+        ctx.lineTo(top / 2, -base - h);
+        ctx.lineTo(bottom / 2, -base);
+        ctx.fill();
+      };
+      if (id === 'legs') legs = true;
+      else if (id === 'booster') trapezoid(2.4, 1.2, '#596070');
+      else if (id === 'vacuum') trapezoid(1.8, 0.8, '#596070');
+      else if (id === 'pod') trapezoid(3.2, 1.6, '#ff9f43');
+      else if (id === 'chute') trapezoid(1.6, 0.4, '#d9534f');
+      else if (id === 'shield') box(3.4, '#8a5a2b');
+      else if (id === 'decoupler') box(3.3, '#333a48');
+      else if (id === 'port') box(1.4, '#8fd3ff');
+      else box(3.2, id === 'tankLarge' ? '#c4ccda' : '#e8ecf4');
+      base += h;
+    }
+    if (legs) {
+      ctx.strokeStyle = '#9aa3b5';
+      ctx.lineWidth = 0.25;
+      ctx.beginPath();
+      for (const side of [-1, 1]) {
+        ctx.moveTo(side * 1.5, -2);
+        ctx.lineTo(side * 2.6, 0);
+      }
+      ctx.stroke();
+    }
+    return base;
+  }
+
+  function drawShip(ship, position, heat) {
     const p = screen(position);
-    const meters = 6 + 8 * (ship.stages.length - 1);
+    const meters = ship.stages.reduce((sum, s) => sum + s.parts.reduce((h, id) => h + catalog.parts[id].h, 0), 0);
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(Math.PI / 2 - (ship.angle + view.turn));
     const scale = 1 / view.mpp;
-    if (meters * scale < 18) {
-      // Icon when zoomed out.
+    const icon = meters * scale < 18;
+    if (heat > 0.3) {
+      ctx.fillStyle = `rgba(255,120,40,${Math.min(0.6, heat / 6)})`;
+      ctx.beginPath();
+      ctx.arc(0, icon ? 0 : (-meters * scale) / 2, icon ? 16 : meters * scale * 0.7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (icon) {
       ctx.beginPath();
       ctx.moveTo(0, -10);
       ctx.lineTo(6, 8);
@@ -168,34 +215,28 @@ export function createRenderer(canvas) {
       ctx.fillStyle = ship.status === 'crashed' ? '#ff6b5e' : '#fff';
       ctx.fill();
     } else {
-      // The ship's position is the bottom of the stack.
       ctx.scale(scale, scale);
-      let base = 0;
-      ship.stages.forEach((s, i) => {
-        const h = i === ship.stages.length - 1 ? 6 : 8;
-        ctx.fillStyle = i === ship.stages.length - 1 ? '#e8ecf4' : '#c4ccda';
-        ctx.fillRect(-1.6, -base - h, 3.2, h - 0.2);
-        ctx.fillStyle = '#596070';
+      const top = drawStack(ship);
+      if (ship.chute > 0) {
+        const size = 2 + 7 * ship.chute;
+        ctx.strokeStyle = '#e8ecf4';
+        ctx.lineWidth = 0.08;
         ctx.beginPath();
-        ctx.moveTo(-0.6, -base - 0.8);
-        ctx.lineTo(0.6, -base - 0.8);
-        ctx.lineTo(1.2, -base);
-        ctx.lineTo(-1.2, -base);
+        for (const x of [-size, 0, size]) {
+          ctx.moveTo(0, -top);
+          ctx.lineTo(x, -top - 10);
+        }
+        ctx.stroke();
+        ctx.fillStyle = '#d9534f';
+        ctx.beginPath();
+        ctx.ellipse(0, -top - 10, size, size * 0.5, 0, Math.PI, 0);
         ctx.fill();
-        base += h;
-      });
-      ctx.fillStyle = '#ff9f43';
-      ctx.beginPath();
-      ctx.moveTo(-1.6, -base);
-      ctx.lineTo(0, -base - 2.5);
-      ctx.lineTo(1.6, -base);
-      ctx.fill();
+      }
     }
     if (ship.throttle > 0 && ship.stages[0].fuel > 0 && ship.status === 'flying') {
-      const px = meters * scale < 18;
-      const long = (px ? 18 : 7) * (0.4 + ship.throttle * 0.6);
-      const w = px ? 4 : 1;
-      const y = px ? 8 : 0;
+      const long = (icon ? 18 : 7) * (0.4 + ship.throttle * 0.6);
+      const w = icon ? 4 : 1;
+      const y = icon ? 8 : 0;
       ctx.fillStyle = '#ffb020';
       ctx.beginPath();
       ctx.moveTo(-w, y);
@@ -206,7 +247,30 @@ export function createRenderer(canvas) {
     ctx.restore();
   }
 
-  function draw(sim, shown, path, mpp) {
+  // The station: a port at the back, a hull and two solar panels, facing along its orbit.
+  function drawStation(station) {
+    const p = screen(station.r);
+    if (view.mpp > 8) {
+      marker(station.r, 'Station', '#8fd3ff');
+      return;
+    }
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(-(Math.atan2(station.v.y, station.v.x) + view.turn));
+    ctx.scale(1 / view.mpp, 1 / view.mpp);
+    // The ship's nose meets the port, so the station is drawn ahead of the ship's tip.
+    ctx.translate(12, 0);
+    ctx.fillStyle = '#c4ccda';
+    ctx.fillRect(0, -3, 10, 6);
+    ctx.fillStyle = '#8fd3ff';
+    ctx.fillRect(-1, -1, 1, 2);
+    ctx.fillStyle = '#2b5c9e';
+    ctx.fillRect(3, -14, 4, 10);
+    ctx.fillRect(3, 4, 4, 10);
+    ctx.restore();
+  }
+
+  function draw(sim, shown, path, mpp, extra) {
     const { system, state } = sim;
     const host = bodyState(system, shown.body, shown.time).r;
     const position = add(host, shown.r);
@@ -228,7 +292,12 @@ export function createRenderer(canvas) {
     if (path[1]?.orbit.body === 'moon') {
       circle(bodyState(system, 'moon', path[1].from).r, system.moon.radius, '#ffd166');
     }
-    drawShip({ ...state, angle: shown.angle }, position);
+    if (extra.preview) {
+      extra.preview.legs.forEach((leg) => drawLeg(system, leg, shown.time, '#e08bff'));
+      marker(add(bodyState(system, shown.body, shown.time).r, extra.preview.at), 'Knoten', '#e08bff');
+    }
+    drawStation(extra.station);
+    drawShip({ ...state, angle: shown.angle }, position, state.heat);
   }
 
   resize();

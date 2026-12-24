@@ -6,10 +6,10 @@ import { bodyState } from './bodies.js';
 const MIN_STEP = 0.05;
 
 // Negative once an event has happened. `orbit` = { body, t, r, v } (relative to body).
-function margins(system, orbit, t) {
+function margins(system, orbit, t, floor) {
   const body = system[orbit.body];
   const state = propagate(body.mu, orbit.r, orbit.v, t - orbit.t);
-  const out = { state, ground: len(state.r) - body.radius };
+  const out = { state, ground: len(state.r) - (floor ?? body.radius) };
   if (orbit.body === 'home') {
     out.zone = len(sub(state.r, bodyState(system, 'moon', t).r)) - system.moon.soi;
   } else {
@@ -27,14 +27,15 @@ function maxClosingSpeed(system, orbit) {
 }
 
 // First event in (from, to]: { type: 'ground' | 'zone', t, state } or null.
-export function findEvent(system, orbit, from, to, maxSteps = 20000) {
+// With `floor` set, 'ground' means that radius, for instance the top of the atmosphere.
+export function findEvent(system, orbit, from, to, maxSteps = 20000, floor = undefined) {
   const speed = maxClosingSpeed(system, orbit);
   let t = from;
-  let m = margins(system, orbit, t);
+  let m = margins(system, orbit, t, floor);
   for (let i = 0; t < to && i < maxSteps; i++) {
     const near = Math.min(Math.max(m.ground, 0), Math.max(m.zone, 0));
     const next = Math.min(to, t + Math.max(MIN_STEP, near / speed));
-    const n = margins(system, orbit, next);
+    const n = margins(system, orbit, next, floor);
     const hitGround = n.ground <= 0 && n.ground < m.ground;
     const hitZone = n.zone <= 0 && n.zone < m.zone;
     if (hitGround || hitZone) {
@@ -42,9 +43,9 @@ export function findEvent(system, orbit, from, to, maxSteps = 20000) {
       let lo = t, hi = next;
       for (let k = 0; k < 50 && hi - lo > 1e-4; k++) {
         const mid = (lo + hi) / 2;
-        if (margins(system, orbit, mid)[type] <= 0) hi = mid; else lo = mid;
+        if (margins(system, orbit, mid, floor)[type] <= 0) hi = mid; else lo = mid;
       }
-      return { type, t: hi, state: margins(system, orbit, hi).state };
+      return { type, t: hi, state: margins(system, orbit, hi, floor).state };
     }
     t = next;
     m = n;

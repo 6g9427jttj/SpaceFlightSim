@@ -1,4 +1,5 @@
 {
-  "home": { "name": "Heimat", "radius": 600000, "surfaceGravity": 9.81 },
-  "moon": { "name": "Mond", "radius": 200000, "surfaceGravity": 1.6, "orbitRadius": 12000000, "phase": 1.9 }
+  "home": { "name": "Heimat", "radius": 600000, "surfaceGravity": 9.81, "atmosphere": { "top": 70000, "density": 1.2, "scale": 5600 } },
+  "moon": { "name": "Mond", "radius": 200000, "surfaceGravity": 1.6, "orbitRadius": 12000000, "phase": 1.9 },
+  "station": { "altitude": 150000, "phase": 1.9 }
 }

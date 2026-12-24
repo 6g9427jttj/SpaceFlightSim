@@ -1,17 +1,15 @@
 {
   "parts": {
-    "pod":       { "name": "Kommandokapsel", "dry": 800 },
-    "tankSmall": { "name": "Kleiner Tank", "dry": 250, "fuel": 2000 },
-    "tankLarge": { "name": "Großer Tank", "dry": 1000, "fuel": 8000 },
-    "booster":   { "name": "Booster-Triebwerk", "dry": 2000, "thrust": 450000, "isp": 290 },
-    "vacuum":    { "name": "Vakuum-Triebwerk", "dry": 500, "thrust": 60000, "isp": 345 },
-    "decoupler": { "name": "Stufentrenner", "dry": 50 },
-    "legs":      { "name": "Landebeine", "dry": 100 },
-    "chute":     { "name": "Fallschirm", "dry": 100 },
-    "shield":    { "name": "Hitzeschild", "dry": 300 }
+    "pod": {"name": "Kommandokapsel", "dry": 800, "h": 2},
+    "tankSmall": {"name": "Kleiner Tank", "dry": 250, "fuel": 2000, "h": 1.6},
+    "tankLarge": {"name": "Großer Tank", "dry": 1000, "fuel": 8000, "h": 3},
+    "booster": {"name": "Booster-Triebwerk", "dry": 2000, "thrust": 450000, "isp": 290, "h": 1.4},
+    "vacuum": {"name": "Vakuum-Triebwerk", "dry": 500, "thrust": 60000, "isp": 345, "h": 1},
+    "decoupler": {"name": "Stufentrenner", "dry": 50, "h": 0.3},
+    "legs": {"name": "Landebeine", "dry": 100, "h": 0},
+    "chute": {"name": "Fallschirm", "dry": 100, "h": 0.8},
+    "shield": {"name": "Hitzeschild", "dry": 300, "h": 0.3},
+    "port": {"name": "Kopplungsstutzen", "dry": 100, "h": 0.5}
   },
-  "starterRocket": [
-    ["booster", "tankLarge", "tankLarge", "tankLarge", "decoupler"],
-    ["pod", "vacuum", "tankSmall", "tankSmall", "legs", "chute", "shield"]
-  ]
+  "starterRocket": [["booster", "tankLarge", "tankLarge", "tankLarge", "decoupler"], ["pod", "vacuum", "tankSmall", "tankSmall", "legs", "chute", "shield"]]
 }

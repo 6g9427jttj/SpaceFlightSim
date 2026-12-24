@@ -42,6 +42,7 @@ test('step 2: an empty tank stops the engine', () => {
 
 test('step 3: a ship dropped from 1 km hits after about 14 s', () => {
   const sim = fresh();
+  delete sim.system.home.atmosphere;
   Object.assign(sim.state, { status: 'flying', r: vec(0, sim.system.home.radius + 1000) });
   while (sim.state.status === 'flying') tick(sim);
   close(sim.state.time, 14.3, 0.1);

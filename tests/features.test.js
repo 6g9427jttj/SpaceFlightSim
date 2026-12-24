@@ -1,0 +1,175 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createSim, tick, stage, openChute, undock, transferFuel, planar } from '../js/core/sim.js';
+import { spatial } from '../js/core/attitude3d.js';
+import { addNode, adjustNode, nodeToApsis, nodeVector, nodePreview } from '../js/core/node.js';
+import { stationState, target } from '../js/core/station.js';
+import { checkDesign, toStages, designStats, designCatalog, STARTER } from '../js/core/design.js';
+import { completed } from '../js/core/missions.js';
+import { frame3 } from '../js/core/orbit3.js';
+import { vec, len, sub, scale, unit, polar, angleOf } from '../js/core/vec.js';
+
+const json = (f) => JSON.parse(readFileSync(new URL(`../data/${f}`, import.meta.url)));
+const bodies = json('bodies.json'), catalog = json('parts.json'), missions = json('missions.json');
+const fresh = (attitude = planar, parts = catalog) => createSim(bodies, parts, attitude);
+const R = 600000;
+
+function inOrbit(sim, altitude) {
+  const r = R + altitude;
+  Object.assign(sim.state, { status: 'flying', r: vec(r), v: vec(0, Math.sqrt(sim.system.home.mu / r)) });
+}
+
+test('step 8: two nodes circularise at 500 km within 2 km', () => {
+  for (const attitude of [planar, spatial]) {
+    const sim = fresh(attitude);
+    const s = sim.state;
+    const { mu } = sim.system.home;
+    stage(sim);
+    inOrbit(sim, 100000);
+    stage(sim);
+    const burn = () => {
+      const t = s.node.t;
+      const size = len(nodeVector(sim.system, s));
+      const lead = size / (60000 / 6300) / 2;
+      s.assist = 'node';
+      s.warpIndex = 3;
+      while (s.time < t - lead - 20) tick(sim);
+      s.warpIndex = 0;
+      while (s.time < t - lead) tick(sim);
+      for (let i = 0; i < 120 * 300 && s.node; i++) {
+        const left = len(nodeVector(sim.system, s));
+        const want = Math.min(1, Math.max(0.05, left / 20));
+        tick(sim, { throttle: s.throttle < want ? 1 : -1 });
+      }
+      assert.equal(s.node, null, 'burn finished');
+    };
+    const a = R + 100000, b = R + 500000;
+    addNode(sim.system, s);
+    adjustNode(s, 'prograde', Math.sqrt(mu / a) * (Math.sqrt((2 * b) / (a + b)) - 1));
+    assert.ok(Math.abs(frame3(mu, nodePreview(sim.system, s).legs[0].state.r, nodePreview(sim.system, s).legs[0].state.v).apoapsis - b) < 100);
+    burn();
+    addNode(sim.system, s);
+    assert.ok(nodeToApsis(sim.system, s, 'apo'));
+    const at = nodePreview(sim.system, s).legs[0].state;
+    adjustNode(s, 'prograde', Math.sqrt(mu / len(at.r)) - len(at.v));
+    burn();
+    const o = frame3(mu, s.r, s.v);
+    assert.ok(Math.abs(o.apoapsis - b) < 2000 && Math.abs(o.periapsis - b) < 2000, `${o.periapsis - R} / ${o.apoapsis - R}`);
+    assert.ok(completed(missions, sim, []).includes('high'));
+  }
+});
+
+// Flies an entry from a 100 km orbit, shield first, until landed or destroyed.
+function enter(periapsis, { shield = true, chute = true } = {}) {
+  const sim = fresh();
+  const s = sim.state;
+  inOrbit(sim, 100000);
+  stage(sim);
+  const a = R + 100000, p = R + periapsis;
+  s.v = vec(0, Math.sqrt(sim.system.home.mu / a) * Math.sqrt((2 * p) / (a + p)));
+  s.assist = shield ? 'retrograde' : 'prograde';
+  s.angle = angleOf(s.v) + (shield ? Math.PI : 0);
+  let peak = 0;
+  s.warpIndex = 4;
+  for (let i = 0; i < 120 * 3000 && s.status === 'flying'; i++) {
+    tick(sim);
+    peak = Math.max(peak, s.heat);
+    if (chute && !s.chute && len(s.r) - R < 4900 && len(s.v) < 250) openChute(sim);
+  }
+  return { sim, peak };
+}
+
+test('step 10: a shallow entry survives and lands on the parachute', () => {
+  const { sim, peak } = enter(30000);
+  console.log('  shallow peak heat', peak.toFixed(2), sim.state.message);
+  assert.equal(sim.state.status, 'landed', sim.state.message);
+});
+
+test('step 10: a steep entry destroys the ship', () => {
+  const sim = fresh();
+  const s = sim.state;
+  inOrbit(sim, 100000);
+  stage(sim);
+  s.r = vec(R + 80000);
+  s.v = vec(-2600, 800);
+  s.assist = 'retrograde';
+  s.angle = angleOf(s.v) + Math.PI;
+  for (let i = 0; i < 120 * 600 && s.status === 'flying'; i++) tick(sim);
+  assert.equal(s.message, 'Beim Wiedereintritt verglüht');
+});
+
+test('step 10: without the shield facing forward the same shallow entry burns up', () => {
+  assert.equal(enter(30000, { shield: false }).sim.state.message, 'Beim Wiedereintritt verglüht');
+});
+
+const withPort = () => designCatalog(catalog, ['port', ...STARTER]);
+
+test('step 11: docking, fuel transfer and undocking', () => {
+  for (const attitude of [planar, spatial]) {
+    const sim = fresh(attitude, withPort());
+    const s = sim.state;
+    stage(sim);
+    s.status = 'flying';
+    stage(sim);
+    const station = stationState(sim.system, 0);
+    const forward = unit(station.v);
+    s.r = sub(station.r, scale(forward, 3));
+    s.v = sub(station.v, scale(forward, -0.3));
+    // Point prograde, then drift in.
+    if (attitude === planar) s.angle = s.hold = angleOf(station.v);
+    else s.assist = 'prograde';
+    if (attitude === spatial) {
+      const keep = { r: s.r, v: s.v, time: s.time };
+      for (let i = 0; i < 400; i++) spatial.steer(s, {});
+      Object.assign(s, keep);
+    }
+    for (let i = 0; i < 120 * 30 && s.status === 'flying'; i++) tick(sim);
+    assert.equal(s.status, 'docked', `${target(sim.system, s)?.distance}`);
+    assert.ok(completed(missions, sim, []).includes('dock'));
+    s.stages[0].fuel -= 800;
+    assert.equal(transferFuel(sim), 500);
+    assert.ok(undock(sim));
+    for (let i = 0; i < 240; i++) tick(sim);
+    assert.equal(s.status, 'flying');
+  }
+});
+
+test('step 12: designs split into stages and are checked', () => {
+  assert.deepEqual(checkDesign(catalog, STARTER), []);
+  assert.equal(toStages(STARTER).length, 2);
+  assert.ok(checkDesign(catalog, ['tankSmall']).length > 0);
+  assert.ok(checkDesign(catalog, ['pod', 'tankSmall']).length > 0);
+  const [lower, upper] = designStats(catalog, STARTER);
+  assert.ok(Math.abs(lower.deltaV - 3232) < 5 && Math.abs(upper.deltaV - 3410) < 5);
+  const three = ['pod', 'tankSmall', 'vacuum', 'decoupler', 'tankLarge', 'vacuum', 'decoupler', 'tankLarge', 'tankLarge', 'booster'];
+  assert.deepEqual(checkDesign(catalog, three), []);
+  assert.equal(designStats(catalog, three).length, 3);
+});
+
+test('step 9: missions complete once', () => {
+  const sim = fresh();
+  inOrbit(sim, 100000);
+  const ids = completed(missions, sim, []);
+  assert.deepEqual(ids, ['space', 'orbit']);
+  assert.deepEqual(completed(missions, sim, ids), []);
+});
+
+test('mission 1 can be flown the way its hints describe', () => {
+  const sim = fresh();
+  const s = sim.state;
+  const apoapsis = () => frame3(sim.system.home.mu, s.r, s.v).apoapsis - R;
+  let burning = true;
+  let done = [];
+  s.warpIndex = 0;
+  for (let i = 0; i < 120 * 1800 && s.status !== 'crashed' && !done.includes('hop'); i++) {
+    if (s.chute >= 1) s.warpIndex = 3;
+    if (burning && s.status === 'flying' && apoapsis() > 6000) burning = false;
+    const falling = s.status === 'flying' && s.r.y * s.v.y < 0;
+    if (falling && s.stages.length > 1) stage(sim);
+    if (falling && !s.chute && len(s.r) - R < 4900 && len(s.v) < 250) openChute(sim);
+    tick(sim, { throttle: burning ? 1 : -1 });
+    done = [...done, ...completed(missions, sim, done)];
+  }
+  assert.ok(done.includes('hop'), `${s.status} ${s.message}`);
+});

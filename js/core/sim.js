@@ -5,6 +5,8 @@ import { propagate } from './orbit.js';
 import { findEvent, switchBody } from './coast.js';
 import { createStages, totalMass, G0 } from './vessel.js';
 import { STEP } from './loop.js';
+import { nodeVector, trackBurn } from './node.js';
+import { stationState, target, canDock, hasPart } from './station.js';
 
 export const WARPS = [1, 5, 10, 50, 100, 1000, 10000, 100000];
 export const POWERED_WARP = 4;
@@ -12,6 +14,11 @@ export const TURN_RATE = Math.PI / 2;
 export const THROTTLE_RATE = 0.5;
 export const LIMITS = { vertical: 5, sideways: 2, tilt: (10 * Math.PI) / 180 };
 export const ASSIST = ['off', 'hold', 'prograde', 'retrograde'];
+export const RCS = 2; // m/s²; thrusters do not use fuel
+export const FINE_RCS = 0.2; // close to the station
+export const CHUTE = { altitude: 5000, speed: 250, area: 5000, seconds: 5 };
+const BODY_DRAG = 3; // drag area of the bare ship, m²
+const HEAT = { gain: 1 / 6e7, seconds: 4, bare: 1, shielded: 5 };
 export const SAVE_VERSION = 1;
 
 export function createSim(bodies, catalog, attitude = planar) {
@@ -31,6 +38,15 @@ export function createSim(bodies, catalog, attitude = planar) {
     stages: createStages(catalog),
     message: '',
     orbit: null, // { body, t, r, v } while coasting
+    node: null,
+    rcs: vec(),
+    fine: false,
+    inAir: false,
+    chute: 0, // 0 packed, up to 1 fully open
+    heat: 0,
+    peak: 0, // highest point of this flight
+    visitedMoon: false,
+    stationFuel: 6000,
   };
   attitude.init?.(state);
   return { system, state, attitude };
@@ -42,7 +58,10 @@ export const thrusting = (s) => (s.throttle > 0 && s.stages[0].fuel > 0) ||
 export function effectiveWarp(s) {
   const warp = WARPS[s.warpIndex];
   if (s.status === 'crashed') return 1;
-  return thrusting(s) ? Math.min(warp, POWERED_WARP) : warp;
+  if (thrusting(s)) return Math.min(warp, POWERED_WARP);
+  // A slow ride under the open parachute may be sped up more.
+  if (s.inAir) return Math.min(warp, s.chute >= 1 && len(s.v) < 20 ? 50 : POWERED_WARP);
+  return warp;
 }
 
 export function stage(sim) {
@@ -50,6 +69,52 @@ export function stage(sim) {
   if (s.status !== 'flying' || s.stages.length < 2) return false;
   s.stages.shift();
   return true;
+}
+
+// Extra modes appear when there is something to point at.
+export function assistModes(sim, base) {
+  const s = sim.state;
+  const near = target(sim.system, s);
+  return [...base, ...(s.node ? ['node'] : []), ...(near && near.distance < 50000 ? ['target'] : [])];
+}
+
+export function openChute(sim) {
+  const s = sim.state;
+  const air = sim.system[s.body].atmosphere;
+  if (s.status !== 'flying' || s.chute > 0) return false;
+  if (!hasPart(s, 'chute')) s.message = 'Kein Fallschirm an Bord';
+  else if (!air || len(s.r) - sim.system[s.body].radius > CHUTE.altitude || len(s.v) > CHUTE.speed) {
+    s.message = `Fallschirm erst in Luft unter ${CHUTE.altitude / 1000} km und ${CHUTE.speed} m/s`;
+  } else {
+    s.chute = 0.001;
+    s.message = 'Fallschirm öffnet';
+    return true;
+  }
+  return false;
+}
+
+export function undock(sim) {
+  const s = sim.state;
+  if (s.status !== 'docked') return false;
+  const station = stationState(sim.system, s.time);
+  const back = unit(station.v);
+  s.status = 'flying';
+  s.r = sub(station.r, scale(back, 3));
+  s.v = sub(station.v, scale(back, 0.3));
+  s.orbit = null;
+  s.message = 'Abgedockt';
+  return true;
+}
+
+export function transferFuel(sim, amount = 500) {
+  const s = sim.state;
+  if (s.status !== 'docked') return 0;
+  const tank = s.stages[0];
+  const moved = Math.max(0, Math.min(amount, s.stationFuel, tank.capacity - tank.fuel));
+  tank.fuel += moved;
+  s.stationFuel -= moved;
+  s.message = moved ? `${Math.round(moved)} kg Treibstoff übertragen` : 'Nichts zu übertragen';
+  return moved;
 }
 
 export function cycleAssist(s, modes = ASSIST) {
@@ -62,8 +127,16 @@ export const planar = {
   modes: ASSIST,
   forward: (s) => polar(s.angle),
   settle(s) { s.angle = s.hold = angleOf(s.r); },
-  extra: () => null,
+  upright(s, most) {
+    const error = wrapAngle(angleOf(s.r) - s.angle);
+    s.angle = s.hold = wrapAngle(s.angle + Math.max(-most, Math.min(most, error)));
+  },
+  extra(s) {
+    if (!s.rcs.x && !s.rcs.y) return null;
+    return scale(add(polar(s.angle, s.rcs.y), polar(s.angle - Math.PI / 2, s.rcs.x)), s.fine ? FINE_RCS : RCS);
+  },
   steer(s, input) {
+    s.rcs = vec(input.right ?? 0, input.forward ?? 0);
     const turn = input.turn ?? 0;
     if (turn) {
       s.angle = wrapAngle(s.angle + turn * TURN_RATE * STEP);
@@ -75,6 +148,7 @@ export const planar = {
     let target = s.hold;
     if (s.assist === 'prograde') target = angleOf(s.v);
     if (s.assist === 'retrograde') target = angleOf(s.v) + Math.PI;
+    if ((s.assist === 'node' || s.assist === 'target') && s.aim) target = angleOf(s.aim);
     const error = wrapAngle(target - s.angle);
     const most = TURN_RATE * STEP;
     s.angle = wrapAngle(s.angle + Math.max(-most, Math.min(most, error)));
@@ -87,28 +161,48 @@ function steer(sim, input) {
   if (s.status === 'crashed') return;
   s.throttle = Math.min(1, Math.max(0, s.throttle + (input.throttle ?? 0) * THROTTLE_RATE * STEP));
   if (s.status === 'landed') sim.attitude.settle(s);
-  else sim.attitude.steer(s, input);
+  else if (s.status === 'docked') return;
+  else {
+    const near = target(sim.system, s);
+    s.fine = Boolean(near && near.distance < 200);
+    if (s.assist === 'node') s.aim = nodeVector(sim.system, s);
+    else if (s.assist === 'target') s.aim = near?.offset ?? null;
+    else s.aim = null;
+    if (!s.aim && (s.assist === 'node' || s.assist === 'target')) {
+      s.assist = 'hold';
+      s.hold = s.q ? { ...s.q } : s.angle;
+    }
+    sim.attitude.steer(s, input);
+    // The parachute pulls the ship upright.
+    if (s.chute > 0.2) sim.attitude.upright(s, 0.8 * STEP);
+  }
 }
 
-export function touchdown(r, v, forward) {
+export function touchdown(r, v, forward, maxTilt = LIMITS.tilt) {
   const up = unit(r);
   const vertical = dot(v, up);
   const sideways = len(sub(v, scale(up, vertical)));
   const tilt = Math.acos(Math.max(-1, Math.min(1, dot(forward, up))));
-  const safe = -vertical <= LIMITS.vertical && sideways <= LIMITS.sideways && tilt <= LIMITS.tilt;
+  const safe = -vertical <= LIMITS.vertical && sideways <= LIMITS.sideways && tilt <= maxTilt;
   return { safe, vertical, sideways, tilt };
 }
 
 function contact(sim) {
   const s = sim.state;
   const body = sim.system[s.body];
-  const result = touchdown(s.r, s.v, sim.attitude.forward(s));
+  // Without landing legs the ship topples more easily.
+  const tilt = hasPart(s, 'legs') ? LIMITS.tilt : LIMITS.tilt / 2;
+  const result = touchdown(s.r, s.v, sim.attitude.forward(s), tilt);
   s.r = scale(unit(s.r), body.radius);
   s.v = vec();
   s.orbit = null;
   s.throttle = 0;
   s.warpIndex = 0;
-  if (s.rcs) s.rcs = vec();
+  s.rcs = vec();
+  s.node = null;
+  s.chute = 0;
+  s.heat = 0;
+  s.inAir = false;
   if (result.safe) {
     s.status = 'landed';
     sim.attitude.settle(s);
@@ -123,7 +217,13 @@ function contact(sim) {
 
 // Keeps the warp low enough that an impact or encounter does not flash past.
 export function limitWarp(s, path) {
+  if (s.status === 'flying' && s.node && s.node.t > s.time && !thrusting(s)) {
+    const room = Math.max(1, (s.node.t - s.time) / 2 - 5);
+    while (s.warpIndex > 0 && WARPS[s.warpIndex] > room) s.warpIndex--;
+  }
   const event = path[0]?.event;
+  // Under a parachute the vacuum prediction of the impact means nothing.
+  if (s.chute > 0) return;
   if (s.status !== 'flying' || !event || event.type === 'limit' || thrusting(s)) return;
   // Right after a zone change the old prediction no longer applies.
   if (path[0].orbit.body !== s.body || event.t <= s.time) return;
@@ -147,24 +247,58 @@ function integrate(sim, dt) {
   const extra = sim.attitude.extra(s);
   const mass = totalMass(s.stages);
   const burned = flow * burnTime;
-  const accel = (r, m) => {
-    const a = add(gravity(body.mu, r), scale(thrust, 1 / m));
+  const air = body.atmosphere;
+  const height = len(s.r) - body.radius;
+  const density = air && height < air.top ? air.density * Math.exp(-Math.max(0, height) / air.scale) : 0;
+  const area = BODY_DRAG + CHUTE.area * s.chute * s.chute;
+  const accel = (r, m, v) => {
+    let a = add(gravity(body.mu, r), scale(thrust, 1 / m));
+    if (density) a = add(a, scale(v, -(0.5 * density * len(v) * area) / m));
     return extra ? add(a, extra) : a;
   };
 
-  const k1v = accel(s.r, mass), k1r = s.v;
+  const k1v = accel(s.r, mass, s.v), k1r = s.v;
   const k2r = add(s.v, scale(k1v, dt / 2));
-  const k2v = accel(add(s.r, scale(k1r, dt / 2)), mass - burned / 2);
+  const k2v = accel(add(s.r, scale(k1r, dt / 2)), mass - burned / 2, k2r);
   const k3r = add(s.v, scale(k2v, dt / 2));
-  const k3v = accel(add(s.r, scale(k2r, dt / 2)), mass - burned / 2);
+  const k3v = accel(add(s.r, scale(k2r, dt / 2)), mass - burned / 2, k3r);
   const k4r = add(s.v, scale(k3v, dt));
-  const k4v = accel(add(s.r, scale(k3r, dt)), mass - burned);
+  const k4v = accel(add(s.r, scale(k3r, dt)), mass - burned, k4r);
   const sum = (a, b, c, d) => scale(add(add(a, d), scale(add(b, c), 2)), dt / 6);
 
   s.r = add(s.r, sum(k1r, k2r, k3r, k4r));
   s.v = add(s.v, sum(k1v, k2v, k3v, k4v));
   active.fuel = active.fuel - burned < 1e-6 ? 0 : active.fuel - burned;
   s.time += dt;
+  if (s.node) {
+    let added = scale(thrust, dt / mass);
+    if (extra) added = add(added, scale(extra, dt));
+    if ((burned > 0 || extra) && trackBurn(sim.system, s, added)) {
+      s.throttle = 0;
+      s.message = 'Manöver ausgeführt';
+    }
+  }
+  if (s.chute > 0) s.chute = Math.min(1, s.chute + dt / CHUTE.seconds);
+  heat(sim, density, dt);
+}
+
+function heat(sim, density, dt) {
+  const s = sim.state;
+  const load = density * len(s.v) ** 3 * HEAT.gain;
+  s.heat += (load - s.heat) * Math.min(1, dt / HEAT.seconds);
+  if (s.heat > heatLimit(sim)) {
+    s.status = 'crashed';
+    s.throttle = 0;
+    s.message = 'Beim Wiedereintritt verglüht';
+  }
+}
+
+// The shield sits under the capsule: it works once the lower stages are gone and it leads the way.
+export function heatLimit(sim) {
+  const s = sim.state;
+  const covered = s.stages[0].parts.includes('shield') && len(s.v) > 1 &&
+    dot(sim.attitude.forward(s), unit(s.v)) < -0.7;
+  return covered ? HEAT.shielded : HEAT.bare;
 }
 
 function changeZone(sim) {
@@ -174,6 +308,7 @@ function changeZone(sim) {
   s.r = next.r;
   s.v = next.v;
   s.orbit = null;
+  s.node = null;
   s.message = `Einflussbereich: ${sim.system[s.body].name}`;
 }
 
@@ -181,6 +316,7 @@ function powered(sim, dt) {
   const s = sim.state;
   s.orbit = null;
   integrate(sim, dt);
+  if (s.status === 'crashed') return;
   const moon = sim.system.moon;
   const outside = s.body === 'moon'
     ? len(s.r) > moon.soi
@@ -193,7 +329,9 @@ function coast(sim, dt) {
   const s = sim.state;
   s.orbit ??= { body: s.body, t: s.time, r: s.r, v: s.v };
   const end = s.time + dt;
-  const event = findEvent(sim.system, s.orbit, s.time, end);
+  const body = sim.system[s.body];
+  const floor = body.atmosphere ? body.radius + body.atmosphere.top : undefined;
+  const event = findEvent(sim.system, s.orbit, s.time, end, 20000, floor);
   if (!event) {
     const next = propagate(sim.system[s.body].mu, s.orbit.r, s.orbit.v, end - s.orbit.t);
     s.time = end;
@@ -204,8 +342,13 @@ function coast(sim, dt) {
   s.time = event.t;
   s.r = event.state.r;
   s.v = event.state.v;
-  if (event.type === 'ground') contact(sim);
-  else if (event.type === 'zone') {
+  if (event.type === 'ground') {
+    if (floor) {
+      s.inAir = true;
+      s.orbit = null;
+      s.warpIndex = Math.min(s.warpIndex, 1);
+    } else contact(sim);
+  } else if (event.type === 'zone') {
     changeZone(sim);
     s.warpIndex = Math.min(s.warpIndex, 2);
   }
@@ -215,23 +358,47 @@ export function tick(sim, input = {}) {
   const s = sim.state;
   steer(sim, input);
   if (s.status === 'crashed') return;
+
+  if (s.status === 'docked') {
+    s.time += STEP * effectiveWarp(s);
+    Object.assign(s, stationState(sim.system, s.time));
+    return;
+  }
+
+  const body = sim.system[s.body];
+  s.inAir = Boolean(s.status === 'flying' && body.atmosphere && len(s.r) - body.radius <= body.atmosphere.top);
   const warp = effectiveWarp(s);
 
   if (s.status === 'landed') {
     const active = s.stages[0];
-    const weight = totalMass(s.stages) * sim.system[s.body].mu / len(s.r) ** 2;
+    const weight = totalMass(s.stages) * body.mu / len(s.r) ** 2;
     if (!(thrusting(s) && s.throttle * active.thrust > weight)) {
       s.time += STEP * warp;
       return;
     }
     s.status = 'flying';
     s.message = '';
+    s.peak = 0;
   }
 
-  if (thrusting(s)) {
+  if (thrusting(s) || s.inAir) {
     for (let i = 0; i < warp && s.status === 'flying'; i++) powered(sim, STEP);
   } else {
     coast(sim, STEP * warp);
+  }
+
+  if (s.status !== 'flying') return;
+  if (s.body === 'home') s.peak = Math.max(s.peak, len(s.r) - sim.system.home.radius);
+  else s.visitedMoon = true;
+  if (canDock(sim.system, s, sim.attitude.forward(s))) {
+    Object.assign(s, stationState(sim.system, s.time));
+    s.status = 'docked';
+    s.orbit = null;
+    s.node = null;
+    s.throttle = 0;
+    s.rcs = vec();
+    s.warpIndex = 0;
+    s.message = 'Angedockt';
   }
 }
 

@@ -1,4 +1,5 @@
-export function createKeyboard(target, onPress) {
+// `translate` maps a physical key to the key it stands for (rebinding).
+export function createKeyboard(target, onPress, translate = (code) => code) {
   const down = new Set();
   const press = (code, repeat = false) => {
     down.add(code);
@@ -6,11 +7,12 @@ export function createKeyboard(target, onPress) {
   };
   const release = (code) => down.delete(code);
   target.addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.code === 'Space') e.preventDefault();
-    press(e.code, e.repeat);
+    if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
+    const code = translate(e.code);
+    if (code === 'Space' || code?.startsWith('Arrow')) e.preventDefault();
+    if (code) press(code, e.repeat);
   });
-  target.addEventListener('keyup', (e) => release(e.code));
+  target.addEventListener('keyup', (e) => release(translate(e.code)));
   target.addEventListener('blur', () => down.clear());
   const axis = (plus, minus) => (down.has(plus) ? 1 : 0) - (down.has(minus) ? 1 : 0);
   return {

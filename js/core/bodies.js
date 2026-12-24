@@ -8,7 +8,7 @@ export function createSystem(data) {
   home.soi = Infinity;
   moon.soi = moon.orbitRadius * (moon.mu / home.mu) ** 0.4;
   moon.rate = Math.sqrt(home.mu / moon.orbitRadius ** 3);
-  return { home, moon };
+  return { home, moon, station: data.station };
 }
 
 // Position and velocity of a body relative to the home planet at time t.

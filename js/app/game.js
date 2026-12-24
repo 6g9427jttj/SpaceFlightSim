@@ -1,0 +1,216 @@
+// Everything the 2D and 3D versions share. A `view` supplies the drawing and the controls.
+import { createClock } from '../core/loop.js';
+import { predict } from '../core/coast.js';
+import { propagate } from '../core/orbit.js';
+import { createSim, tick, stage, cycleAssist, assistModes, effectiveWarp, limitWarp, thrusting,
+  openChute, undock, transferFuel, WARPS } from '../core/sim.js';
+import { nodePreview } from '../core/node.js';
+import { target, stationState } from '../core/station.js';
+import { designCatalog, checkDesign, STARTER } from '../core/design.js';
+import { completed } from '../core/missions.js';
+import { add, sub, scale } from '../core/vec.js';
+import { createKeyboard } from '../input/keyboard.js';
+import { createTouchControls, isTouch } from '../input/touch.js';
+import { createHud } from '../ui/hud.js';
+import { save, load } from '../storage/saves.js';
+import { createPanels } from './panels.js';
+import { createBuilder, createOptions } from './dialogs.js';
+import { createBindings } from './bindings.js';
+import { createSound } from './sound.js';
+import { createGamepad } from './gamepad.js';
+
+const json = async (url) => (await fetch(url)).json();
+const read = (key, fallback) => {
+  try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
+};
+const write = (key, value) => {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* keep playing */ }
+};
+
+export async function startGame(view) {
+  const [bodies, catalog, missions] = await Promise.all(['bodies', 'parts', 'missions'].map((n) => json(`data/${n}.json`)));
+  const prefix = view.prefix;
+  const slot = (name) => `${prefix}${name}`;
+  const doneKey = `spaceflightsim.${prefix}missions`;
+  const designKey = `spaceflightsim.${prefix}design`;
+  let done = read(doneKey, []);
+  let design = read(designKey, STARTER);
+  if (!Array.isArray(design) || checkDesign(catalog, design).length) design = [...STARTER];
+
+  const fresh = () => createSim(bodies, designCatalog(catalog, design), view.attitude);
+  let sim = fresh();
+  load(sim, slot('auto'));
+
+  view.init(sim, catalog);
+  const hudRoot = document.querySelector('#hud');
+  if (isTouch()) hudRoot.dataset.crash = 'Menü: Neustart oder Autosave';
+  const hud = createHud(hudRoot);
+  const sound = createSound();
+  const bindings = createBindings(`spaceflightsim.${prefix}bindings`);
+  const panels = createPanels({
+    sim: () => sim, missions, done: () => done, threeD: view.threeD, basis: view.basis,
+  });
+
+  const loopClock = createClock();
+  let path = [], preview = null;
+  let predictedAt = 0, savedAt = performance.now(), checkedAt = 0, last = performance.now();
+  let previous = snapshot();
+  let message = '';
+
+  function snapshot() {
+    const s = sim.state;
+    return { body: s.body, r: s.r, v: s.v, angle: s.angle, q: s.q, time: s.time };
+  }
+  function reset() {
+    previous = snapshot();
+    predictedAt = 0;
+  }
+  function say(text) {
+    sim.state.message = text;
+    setTimeout(() => { if (sim.state.message === text) sim.state.message = ''; }, 2500);
+  }
+  // A loaded game starts from a clean state, so nothing of the old flight lingers.
+  function restoreFrom(name) {
+    const next = fresh();
+    if (!load(next, slot(name))) return false;
+    sim = next;
+    reset();
+    return true;
+  }
+  function restart() {
+    sim = fresh();
+    save(sim, slot('auto'));
+    reset();
+  }
+  const warp = (step) => {
+    sim.state.warpIndex = Math.max(0, Math.min(WARPS.length - 1, sim.state.warpIndex + step));
+  };
+
+  const actions = {
+    Space: () => stage(sim),
+    KeyT: () => cycleAssist(sim.state, assistModes(sim, view.modes)),
+    KeyX: () => { sim.state.throttle = 0; },
+    Period: () => warp(1),
+    Comma: () => warp(-1),
+    KeyB: () => { if (!sim.state.node) panels.addNode(); else sim.state.node = null; },
+    KeyP: () => openChute(sim),
+    KeyU: () => undock(sim),
+    KeyG: () => transferFuel(sim),
+    ...view.actions({ restart, restore: () => restoreFrom('auto') }),
+  };
+  const keys = createKeyboard(window, (code) => {
+    const number = /^Digit([1-3])$/.exec(code)?.[1];
+    if (!number) return actions[code]?.();
+    // Hold the save key and press a digit to save; a digit alone loads.
+    if (keys.held(view.saveKey)) {
+      if (sim.state.status !== 'crashed') say(save(sim, slot(number)) ? `Gespeichert in Platz ${number}` : 'Speichern nicht möglich');
+    } else if (restoreFrom(number)) say(`Platz ${number} geladen`);
+    else say(`Platz ${number} ist leer`);
+  }, bindings.translate);
+  const pad = createGamepad(keys, view.gamepad);
+
+  const builder = createBuilder(catalog, {
+    design: () => design,
+    launch(parts) {
+      design = parts;
+      write(designKey, design);
+      restart();
+    },
+  });
+  const options = createOptions({ actions: view.keyList, bindings, sound });
+  panels.tools.addEventListener('click', (e) => {
+    const open = e.target.closest('button')?.dataset.open;
+    if (!open) return;
+    e.target.closest('details.menu')?.removeAttribute('open');
+    (open === 'builder' ? builder : options).open();
+  });
+  createTouchControls(document.body, keys);
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && sim.state.status !== 'crashed') save(sim, slot('auto'));
+  });
+
+  // Time warp must not jump past the station.
+  function slowNearStation(s) {
+    const near = s.status === 'flying' && target(sim.system, s);
+    if (!near || near.distance > 20000) return;
+    const room = Math.max(1, near.distance / (near.speed * 2 + 1));
+    while (s.warpIndex > 0 && WARPS[s.warpIndex] > room) s.warpIndex--;
+  }
+
+  function frame(now) {
+    const elapsed = (now - last) / 1000;
+    last = now;
+    pad();
+    view.zoom?.(keys, elapsed);
+    const paused = Boolean(document.querySelector('dialog[open]'));
+    const input = paused ? {} : view.input(keys);
+    const ticks = paused ? (loopClock.advance(elapsed), 0) : loopClock.advance(elapsed);
+    const before = sim.state.status;
+    for (let i = 0; i < ticks; i++) {
+      limitWarp(sim.state, path);
+      slowNearStation(sim.state);
+      previous = snapshot();
+      tick(sim, input);
+    }
+
+    const s = sim.state;
+    if (s.status !== before) {
+      predictedAt = 0;
+      if (s.status === 'landed' || s.status === 'docked') save(sim, slot('auto'));
+    }
+    if (now - predictedAt > 100 || (path.length && path[0].orbit.body !== s.body)) {
+      predictedAt = now;
+      const flying = s.status === 'flying';
+      path = flying ? predict(sim.system, { body: s.body, t: s.time, r: s.r, v: s.v }, s.time) : [];
+      preview = flying ? nodePreview(sim.system, s) : null;
+    }
+    if (now - savedAt > 10000 && s.status !== 'crashed') {
+      savedAt = now;
+      save(sim, slot('auto'));
+    }
+    if (now - checkedAt > 250) {
+      checkedAt = now;
+      const fulfilled = completed(missions, sim, done);
+      if (fulfilled.length) {
+        done = [...done, ...fulfilled];
+        write(doneKey, done);
+        say(`Mission erfüllt: ${missions.find((m) => m.id === fulfilled.at(-1)).name}`);
+        sound.beep(880, 0.4);
+      }
+      panels.update(now);
+    }
+    if (s.message !== message) {
+      message = s.message;
+      if (message) sound.beep(s.status === 'crashed' ? 150 : 520);
+    }
+    sound.engine(!paused && thrusting(s) && s.status === 'flying' ? Math.max(0.15, s.throttle) : 0);
+
+    // Draw between the last two physics steps.
+    let shown = snapshot();
+    if (previous.body === shown.body) {
+      const a = loopClock.alpha;
+      const time = previous.time + (shown.time - previous.time) * a;
+      const r = s.status === 'flying' && s.orbit && effectiveWarp(s) > 4
+        ? propagate(sim.system[s.orbit.body].mu, s.orbit.r, s.orbit.v, time - s.orbit.t).r
+        : add(previous.r, scale(sub(shown.r, previous.r), a));
+      shown = { ...view.blend(previous, shown, a), r, time };
+    }
+    // The prediction is refreshed 10 times a second; the first leg must start at the ship now.
+    if (path[0]?.orbit.body === s.body && shown.body === s.body) path[0].state = { r: shown.r, v: s.v };
+    view.draw(sim, shown, path, {
+      preview,
+      station: s.status === 'docked' ? { r: shown.r, v: s.v } : stationState(sim.system, shown.time),
+    });
+    hud(sim);
+    requestAnimationFrame(frame);
+  }
+
+  requestAnimationFrame(frame);
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+export function reportStartError(error) {
+  document.querySelector('[data-hud="message"]').textContent = `Start fehlgeschlagen: ${error.message}`;
+  console.error(error);
+}

@@ -5,14 +5,14 @@ import { rotate } from '../core/quat.js';
 import { bodyState } from '../core/bodies.js';
 import { frame3 } from '../core/orbit3.js';
 import { createPlanet } from './planet.js';
-import { createShip } from './ship.js';
+import { createShip, createStation } from './ship.js';
 import { attachGestures } from '../input/gestures.js';
 
 export const VIEWS = ['chase', 'cockpit', 'map'];
 const POINTS = 360;
 const toThree = (target, v) => target.set(v.x, v.y, v.z);
 
-export function createScene(canvas, system) {
+export function createScene(canvas, system, catalog) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, logarithmicDepthBuffer: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   const scene = new THREE.Scene();
@@ -25,8 +25,9 @@ export function createScene(canvas, system) {
 
   const home = createPlanet(system.home.radius, false, sunDirection);
   const moon = createPlanet(system.moon.radius, true, sunDirection);
-  const ship = createShip();
-  scene.add(home.mesh, moon.mesh, ship.group);
+  const ship = createShip(catalog);
+  const station = createStation();
+  scene.add(home.mesh, moon.mesh, ship.group, station);
 
   const starPositions = [];
   let seed = 11;
@@ -49,6 +50,8 @@ export function createScene(canvas, system) {
     return object;
   }
   const lines = [line(0x6fe3ff), line(0xffd166)];
+  const planned = [line(0xe08bff), line(0xb45fd9)];
+  const stationOrbit = line(0x3b6f8f);
   const moonOrbit = line(0x555b6e);
   const landingRing = line(0x6bff9e);
 
@@ -76,6 +79,8 @@ export function createScene(canvas, system) {
   const periapsisDot = dotMarker(0x6fe3ff, 7);
   const apoapsisDot = dotMarker(0x3d7bff, 7);
   const eventDot = dotMarker(0xff6b5e, 8);
+  const nodeDot = dotMarker(0xe08bff, 11);
+  const stationDot = dotMarker(0x8fd3ff, 8);
 
   // Camera control: drag to look around, wheel to zoom.
   const chase = { yaw: 0, pitch: 0.15, distance: 40 };
@@ -112,7 +117,24 @@ export function createScene(canvas, system) {
   window.addEventListener('resize', resize);
   resize();
 
-  function draw(sim, shown, path) {
+  // One predicted leg as a line around the body where it will be.
+  function drawLeg(object, leg, time, relative) {
+    const body = system[leg.orbit.body];
+    const centre = bodyState(system, body.id, Math.max(time, leg.from)).r;
+    const shape = frame3(body.mu, leg.state.r, leg.state.v);
+    if (shape.p < 1) return null;
+    const limit = shape.e >= 1 ? Math.acos(-1 / shape.e) - 0.02 : Math.PI;
+    const from = shape.e < 1 ? shape.nu : Math.max(-limit, shape.nu);
+    let to = shape.e < 1 ? from + Math.PI * 2 : limit;
+    const event = leg.event && leg.event.type !== 'limit' ? leg.event : null;
+    if (event) to = from + ((((shape.nuOf(event.state.r) - from) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2));
+    const at = (nu) => relative(add(centre, shape.at(nu)));
+    // Points crowd towards both ends, so the line stays smooth next to the ship.
+    setLine(object, (f) => at(from + (to - from) * (f - (0.98 * Math.sin(2 * Math.PI * f)) / (2 * Math.PI))));
+    return { body, centre, shape, event, at };
+  }
+
+  function draw(sim, shown, path, extra) {
     const state = sim.state;
     const host = bodyState(system, shown.body, shown.time).r;
     const shipAt = add(host, shown.r);
@@ -125,7 +147,7 @@ export function createScene(canvas, system) {
     // Camera position and aim in world coordinates.
     let eye, target, top;
     if (view === 'cockpit') {
-      eye = add(shipAt, rotate(shown.q, vec(0, state.stages.length > 1 ? 16 : 8, 0)));
+      eye = add(shipAt, rotate(shown.q, vec(0, ship.height + 1, 0)));
       target = add(eye, rotate(shown.q, vec(0, 10, 0)));
       top = rotate(shown.q, vec(0, 0, 1));
     } else if (view === 'map') {
@@ -138,7 +160,7 @@ export function createScene(canvas, system) {
       const side = cross3(up, heading);
       const flat = add(scale(heading, Math.cos(chase.yaw)), scale(side, Math.sin(chase.yaw)));
       const offset = add(scale(flat, Math.cos(chase.pitch)), scale(up, Math.sin(chase.pitch)));
-      target = add(shipAt, scale(up, state.stages.length > 1 ? 7 : 3));
+      target = add(shipAt, scale(up, ship.height / 2));
       eye = add(target, scale(offset, chase.distance));
       // Never let the camera sink into the ground.
       const centre = shown.body === 'moon' ? moonAt : vec();
@@ -154,6 +176,12 @@ export function createScene(canvas, system) {
     moon.update(relative(moonAt));
 
     ship.update({ ...state, q: shown.q });
+    // The port meets the ship's nose.
+    const forward = unit(extra.station.v);
+    const port = add(extra.station.r, scale(forward, ship.height));
+    toThree(station.position, relative(port));
+    station.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), toThree(new THREE.Vector3(), forward));
+    station.visible = view !== 'map';
     toThree(ship.group.position, relative(shipAt));
     ship.group.visible = view === 'chase';
 
@@ -163,23 +191,13 @@ export function createScene(canvas, system) {
     renderer.setClearColor(new THREE.Color(0x03050b).lerp(new THREE.Color(0x6aa8e8), sky));
     starMaterial.opacity = 1 - sky;
 
-    // Orbit lines and markers. Legs are drawn around the body at the time they start.
-    lines.forEach((l) => { l.visible = false; });
-    periapsisDot.visible = apoapsisDot.visible = eventDot.visible = false;
+    // Orbit lines and markers.
+    [...lines, ...planned].forEach((l) => { l.visible = false; });
+    periapsisDot.visible = apoapsisDot.visible = eventDot.visible = nodeDot.visible = false;
     path.forEach((leg, i) => {
-      const body = system[leg.orbit.body];
-      const centre = bodyState(system, body.id, Math.max(shown.time, leg.from)).r;
-      const shape = frame3(body.mu, leg.state.r, leg.state.v);
-      if (shape.p < 1) return;
-      const limit = shape.e >= 1 ? Math.acos(-1 / shape.e) - 0.02 : Math.PI;
-      let from = shape.e < 1 ? shape.nu : Math.max(-limit, shape.nu);
-      let to = shape.e < 1 ? from + Math.PI * 2 : limit;
-      const event = leg.event && leg.event.type !== 'limit' ? leg.event : null;
-      if (event) to = from + ((((shape.nuOf(event.state.r) - from) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2));
-      const at = (nu) => relative(add(centre, shape.at(nu)));
-      // Points crowd towards both ends, so the line stays smooth next to the ship.
-      setLine(lines[i], (f) => at(from + (to - from) * (f - (0.98 * Math.sin(2 * Math.PI * f)) / (2 * Math.PI))));
-      if (view !== 'map') return;
+      const drawn = drawLeg(lines[i], leg, shown.time, relative);
+      if (!drawn || view !== 'map') return;
+      const { body, centre, shape, event, at } = drawn;
       if (i === 0 && shape.periapsis > body.radius) {
         periapsisDot.visible = true;
         toThree(periapsisDot.position, at(0));
@@ -194,6 +212,17 @@ export function createScene(canvas, system) {
         toThree(eventDot.position, relative(add(centre, event.state.r)));
       }
     });
+    if (extra.preview) {
+      extra.preview.legs.forEach((leg, i) => drawLeg(planned[i], leg, shown.time, relative));
+      nodeDot.visible = true;
+      toThree(nodeDot.position, relative(add(host, extra.preview.at)));
+    }
+    stationDot.visible = stationOrbit.visible = view === 'map';
+    if (view === 'map') {
+      toThree(stationDot.position, relative(extra.station.r));
+      const radius = system.home.radius + system.station.altitude;
+      setLine(stationOrbit, (f) => relative(vec(Math.cos(f * Math.PI * 2) * radius, Math.sin(f * Math.PI * 2) * radius, 0)));
+    }
 
     moonOrbit.visible = view === 'map';
     if (view === 'map') {

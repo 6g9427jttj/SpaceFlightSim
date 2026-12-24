@@ -6,7 +6,7 @@ import { len, dot, cross3 } from '../core/vec.js';
 
 const ASSIST = {
   off: 'aus', hold: 'Lage halten', prograde: 'prograd', retrograde: 'retrograd',
-  normal: 'normal', antinormal: 'antinormal',
+  normal: 'normal', antinormal: 'antinormal', node: 'Knoten', target: 'Ziel',
 };
 
 export function distance(m) {

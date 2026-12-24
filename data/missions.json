@@ -1,0 +1,18 @@
+[
+  { "id": "hop", "name": "Erster Sprung", "goal": "Auf 5 km steigen und weich landen", "type": "hop", "altitude": 5000,
+    "hints": ["Voller Schub, bis die Apoapsis 6 km zeigt, dann Schub aus.", "Beim Fallen: Stufe trennen, unter 5 km und 250 m/s den Fallschirm öffnen. Mit Zeitraffer geht das Sinken schneller."] },
+  { "id": "space", "name": "Rand des Weltraums", "goal": "70 km Höhe erreichen", "type": "altitude", "altitude": 70000,
+    "hints": ["Gerade nach oben. Ist die erste Stufe leer, trennen und weiter Schub geben."] },
+  { "id": "orbit", "name": "Umlaufbahn", "goal": "Periapsis über 70 km", "type": "orbit", "altitude": 70000,
+    "hints": ["Ab etwa 1 km leicht nach Osten neigen, bei 45 km waagerecht.", "Bei Apoapsis 90 km Schub aus. Kurz vor der Apoapsis waagerecht prograd weiterschieben."] },
+  { "id": "high", "name": "Höher hinaus", "goal": "Kreisbahn in 500 km (±5 km)", "type": "circular", "altitude": 500000, "tolerance": 5000,
+    "hints": ["Knoten anlegen und mit Prograd die Apoapsis auf 500 km heben.", "Danach Knoten auf die Apoapsis setzen und kreisförmig machen. Lagehilfe 'Knoten' hält die Richtung."] },
+  { "id": "flyby", "name": "Vorbeiflug", "goal": "Den Einflussbereich des Mondes erreichen", "type": "body", "body": "moon",
+    "hints": ["Knoten mit etwa 840 m/s prograd anlegen.", "Den Zeitpunkt verschieben, bis die Vorschau eine Begegnung zeigt."] },
+  { "id": "moon", "name": "Mondlandung", "goal": "Sicher auf dem Mond landen", "type": "landed", "body": "moon",
+    "hints": ["An der Periapsis retrograd bremsen, bis eine niedrige Bahn entsteht.", "Zuletzt senkrecht sinken: unter 5 m/s, seitlich unter 2 m/s."] },
+  { "id": "home", "name": "Wieder daheim", "goal": "Zur Heimat zurückkehren und landen", "type": "returned",
+    "hints": ["Die Periapsis auf etwa 35 km legen.", "Stufe trennen, Lagehilfe retrograd (Hitzeschild voraus), dann Fallschirm."] },
+  { "id": "dock", "name": "Rendezvous", "goal": "An der Station in 150 km andocken", "type": "docked",
+    "hints": ["Das Schiff braucht einen Kopplungsstutzen (Raketenbau).", "Nah an der Station: Lagehilfe prograd und mit den Steuerdüsen fein annähern (unter 0,5 m/s)."] }
+]

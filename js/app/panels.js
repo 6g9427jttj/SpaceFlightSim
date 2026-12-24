@@ -1,0 +1,140 @@
+// Panels that both versions share: context actions, maneuver node, missions, station.
+import { nodeVector, adjustNode, nodeToApsis, addNode } from '../core/node.js';
+import { target, closestApproach, hasPart } from '../core/station.js';
+import { heatLimit, CHUTE } from '../core/sim.js';
+import { propagate, period } from '../core/orbit.js';
+import { len, dot, sub } from '../core/vec.js';
+import { distance } from '../ui/hud.js';
+
+const html = (markup) => {
+  const box = document.createElement('template');
+  box.innerHTML = markup.trim();
+  return box.content.firstElementChild;
+};
+const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
+
+export const isNarrow = () => window.matchMedia('(pointer: coarse), (max-width: 700px)').matches;
+
+export function createPanels({ sim, missions, done, threeD, basis }) {
+  const actions = html(`<nav class="actions">
+    <button type="button" data-key="KeyB">Knoten</button>
+    <button type="button" data-key="KeyP">Schirm</button>
+    <button type="button" data-key="KeyU">Abdocken</button>
+    <button type="button" data-key="KeyG">Tanken</button>
+  </nav>`);
+  const tools = html(`<div class="tools">
+    <button type="button" data-open="builder">Raketenbau</button>
+    <button type="button" data-open="options">Optionen</button>
+  </div>`);
+  document.body.append(actions);
+  const sheet = document.querySelector('.sheet');
+  (isNarrow() && sheet ? sheet : actions).append(tools);
+
+  const mission = html(`<details class="panel mission"><summary></summary><p class="goal"></p><ul></ul></details>`);
+  mission.open = !isNarrow();
+  document.body.append(mission);
+
+  const rows = ['prograde', 'radial', ...(threeD ? ['normal'] : [])];
+  const names = { prograde: 'Prograd', radial: 'Radial', normal: 'Normal' };
+  const node = html(`<section class="panel node" hidden>
+    <p class="summary"></p>
+    ${rows.map((f) => `<div class="adjust"><span>${names[f]}</span>
+      <button type="button" data-adjust="${f}:-1">−</button><output data-value="${f}"></output>
+      <button type="button" data-adjust="${f}:1">+</button></div>`).join('')}
+    <div class="adjust"><span>Zeit</span><button type="button" data-adjust="t:-10">−</button><output data-value="t"></output>
+      <button type="button" data-adjust="t:10">+</button></div>
+    <div class="row"><button type="button" data-step>Schritt 10</button><button type="button" data-apsis="apo">zur Ap</button>
+      <button type="button" data-apsis="peri">zur Pe</button><button type="button" data-delete>Löschen</button></div>
+  </section>`);
+  document.body.append(node);
+  let step = 10;
+  node.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const { system, state } = sim();
+    if (b.dataset.adjust) {
+      const [field, sign] = b.dataset.adjust.split(':');
+      adjustNode(state, field, Number(sign) * step);
+    } else if ('step' in b.dataset) {
+      step = step === 100 ? 1 : step * 10;
+      b.textContent = `Schritt ${step}`;
+    } else if (b.dataset.apsis) nodeToApsis(system, state, b.dataset.apsis);
+    else state.node = null;
+    b.blur();
+  });
+
+  const station = html(`<section class="panel station" hidden><p></p></section>`);
+  document.body.append(station);
+  const extra = html(`<div class="panel warnings" hidden></div>`);
+  document.body.append(extra);
+  let approach = null, approachAt = 0;
+
+  function renderMission() {
+    const next = missions.find((m) => !done().includes(m.id));
+    const count = done().length;
+    setText(mission.querySelector('summary'), next
+      ? `Mission ${missions.indexOf(next) + 1}/${missions.length}: ${next.name}`
+      : 'Alle Missionen geschafft');
+    setText(mission.querySelector('.goal'), next ? next.goal : `${count} von ${missions.length} erfüllt.`);
+    const list = mission.querySelector('ul');
+    const key = next?.id ?? '';
+    if (list.dataset.for !== key) {
+      list.dataset.for = key;
+      list.replaceChildren(...(next?.hints ?? []).map((h) => Object.assign(document.createElement('li'), { textContent: h })));
+    }
+  }
+
+  function update(now) {
+    const { system, state: s } = sim();
+    const air = system[s.body].atmosphere;
+    const height = len(s.r) - system[s.body].radius;
+    const show = (code, visible) => { actions.querySelector(`[data-key="${code}"]`).hidden = !visible; };
+    show('KeyB', s.status === 'flying' && !s.node);
+    show('KeyP', s.status === 'flying' && !s.chute && Boolean(air) && height < CHUTE.altitude && hasPart(s, 'chute'));
+    show('KeyU', s.status === 'docked');
+    show('KeyG', s.status === 'docked');
+    renderMission();
+
+    node.hidden = !s.node;
+    if (s.node) {
+      const dv = len(nodeVector(system, s));
+      const left = s.node.t - s.time;
+      setText(node.querySelector('.summary'), `${s.node.left ? 'Rest' : 'Manöver'}: ${dv.toFixed(1)} m/s · ` +
+        (left >= 0 ? `in ${clock(left)}` : `seit ${clock(-left)}`));
+      for (const f of rows) setText(node.querySelector(`[data-value="${f}"]`), `${Math.round(s.node.dv[f])} m/s`);
+      setText(node.querySelector('[data-value="t"]'), clock(Math.max(0, left)));
+    }
+
+    const near = target(system, s);
+    station.hidden = !(near && near.distance < 100000 && s.status === 'flying');
+    if (!station.hidden) {
+      if (now - approachAt > 1000) {
+        approachAt = now;
+        const T = period(system.home.mu, s.r, s.v);
+        approach = closestApproach(system, s, propagate, Number.isFinite(T) ? T : 3600);
+      }
+      // Position of the station in the ship's own directions.
+      const axes = basis(s);
+      const offsets = axes.map(([label, axis]) => `${label} ${dot(near.offset, axis).toFixed(1)} m`).join(' · ');
+      setText(station.querySelector('p'), `Station: ${distance(near.distance)} · ${near.speed.toFixed(2)} m/s\n${offsets}\n` +
+        `Nächste Annäherung ${distance(approach.distance)} in ${clock(approach.t - s.time)}` +
+        (hasPart(s, 'port') ? '' : '\nOhne Kopplungsstutzen kein Andocken.') + (s.fine ? '\nFeindüsen aktiv' : ''));
+    }
+
+    const notes = [];
+    if (s.heat > 0.2) notes.push(`Hitze ${Math.round((100 * s.heat) / heatLimit(sim()))} %`);
+    if (s.chute > 0) notes.push('Fallschirm offen');
+    if (s.status === 'docked') notes.push(`Angedockt · Stationstank ${Math.round(s.stationFuel)} kg`);
+    extra.hidden = !notes.length;
+    setText(extra, notes.join(' · '));
+  }
+
+  return { update, addNode: () => addNode(sim().system, sim().state), tools };
+}
+
+export function clock(seconds) {
+  const s = Math.max(0, Math.round(seconds));
+  if (s < 60) return `${s} s`;
+  if (s < 3600) return `${Math.floor(s / 60)} min ${s % 60} s`;
+  return `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`;
+}

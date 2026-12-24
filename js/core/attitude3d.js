@@ -2,16 +2,18 @@
 import { vec, unit, cross3, scale, len } from './vec.js';
 import { fromAxis, multiply, normalize, rotate, turnTowards } from './quat.js';
 import { STEP } from './loop.js';
+import { RCS, FINE_RCS } from './sim.js';
 
 export const MODES = ['hold', 'prograde', 'retrograde', 'normal', 'antinormal'];
 export const RATE = Math.PI / 3;
 export const ROLL_RATE = Math.PI / 2;
-export const RCS = 2; // m/s², thrusters do not use fuel yet
 
 const X = vec(1), Y = vec(0, 1), Z = vec(0, 0, 1);
 
 export function assistDirection(s) {
-  if (s.assist === 'hold' || len(s.v) < 0.1) return null;
+  if (s.assist === 'hold') return null;
+  if (s.assist === 'node' || s.assist === 'target') return s.aim ? unit(s.aim) : null;
+  if (len(s.v) < 0.1) return null;
   const prograde = unit(s.v);
   if (s.assist === 'prograde') return prograde;
   if (s.assist === 'retrograde') return scale(prograde, -1);
@@ -35,9 +37,10 @@ export const spatial = {
     s.q = turnTowards(s.q, rotate(s.q, Y), unit(s.r), Math.PI);
     s.rcs = vec();
   },
+  upright(s, most) { s.q = turnTowards(s.q, rotate(s.q, Y), unit(s.r), most); },
   extra(s) {
     if (!s.rcs.x && !s.rcs.y && !s.rcs.z) return null;
-    return scale(rotate(s.q, s.rcs), RCS);
+    return scale(rotate(s.q, s.rcs), s.fine ? FINE_RCS : RCS);
   },
   steer(s, input) {
     s.rcs = vec(input.right ?? 0, input.forward ?? 0, input.up ?? 0);

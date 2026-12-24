@@ -18,7 +18,9 @@ Ein Webserver ist nötig (ES-Module); nach dem ersten Laden läuft das Spiel auc
 |---|---|
 | W / S, X | Schub mehr / weniger, aus |
 | A / D | Drehen |
-| T | Lagehilfe: aus, halten, prograd, retrograd |
+| T | Lagehilfe: aus, halten, prograd, retrograd, Knoten, Ziel |
+| Pfeiltasten | Steuerdüsen |
+| B, P, U, G | Knoten, Fallschirm, Abdocken, Tanken |
 | Leertaste | Stufe trennen |
 | , / . | Zeitraffer |
 | Mausrad, + / −, M | Zoom, Karte |
@@ -29,17 +31,18 @@ Ein Webserver ist nötig (ES-Module); nach dem ersten Laden läuft das Spiel auc
 
 Beide Versionen zeigen auf Touch-Geräten Bildschirmtasten: Flugsteuerung unten, Zeitraffer, Lagehilfe, Karte und Menü (Speichern, Laden, Neustart) oben. Zwei Finger zoomen, in 3D dreht ein Finger die Kamera. Hoch- und Querformat.
 
-## Stand (MVP, Schritte 1–7 des Plans)
+## Stand (Version 1.0, Schritte 1–12 des Plans)
 
-- [x] Fester Physik-Takt (120 Hz)
-- [x] Zweistufige Startrakete, Treibstoff und Delta-v
-- [x] Heimatplanet, Kamera, Anzeigen
-- [x] Exakte Umlaufbahnen (universelle Variablen)
-- [x] Flugbahn-Vorschau und Zeitraffer bis 100.000×
-- [x] Mond und Einflussbereich
+- [x] Physik mit festem Takt, exakte Umlaufbahnen, Mond, Zeitraffer
 - [x] Landen und Absturz, Spielstände, offline
+- [x] Manöverknoten mit Vorschau und Countdown (`B`)
+- [x] Acht Missionen mit Hinweisen
+- [x] Atmosphäre, Wiedereintrittshitze, Fallschirm (`P`)
+- [x] Station in 150 km: Rendezvous, Docking, Tanken (`G`), Abdocken (`U`)
+- [x] Raketenbau mit zehn Teilen, Delta-v und Schub/Gewicht je Stufe
+- [x] Ton, Gamepad, Tastenbelegung (unter „Optionen“)
 
-Als Nächstes: Manöverknoten (8), Missionen und Tutorial (9), Atmosphäre (10), Docking (11), Raketenbau (12).
+Abweichungen vom Plan: Manöver werden mit Tasten statt Ziehgriffen eingestellt. Steuerdüsen verbrauchen keinen Treibstoff und werden unter 200 m zur Station feiner. 2.0-Funktionen (prozedurale Welten, Handel, Kampf, Geisterflüge, Mehrspieler) fehlen.
 
 ## 3D-Version
 
@@ -57,8 +60,4 @@ Als Nächstes: Manöverknoten (8), Missionen und Tutorial (9), Atmosphäre (10),
 | F + 1–3, 1–3 | Speichern, Laden |
 | O, Rücktaste | Autosave laden, Neustart |
 
-Stand: Schritte 1–4 der 3D-Reihenfolge im Plan (Szene, Flug mit sechs Achsen, geneigte Bahnen mit Karte, Mond und Landung). Es fehlen Manöverknoten, Docking sowie Raketenbau und Modelle. Die Steuerdüsen verbrauchen noch keinen Treibstoff, die Mondbahn ist noch nicht geneigt.
-
----
-
-Bis Schritt 10 gibt es keine Atmosphäre; Fallschirm und Hitzeschild sind noch ohne Wirkung.
+Die 3D-Version hat dieselben Funktionen, Manöverknoten zusätzlich mit Normal-Anteil. Die Mondbahn ist noch nicht geneigt.
