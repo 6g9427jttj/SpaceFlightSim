@@ -1,7 +1,7 @@
 import { createClock } from './core/loop.js';
 import { predict } from './core/coast.js';
 import { propagate } from './core/orbit.js';
-import { createSim, tick, stage, cycleAssist, effectiveWarp, thrusting, WARPS } from './core/sim.js';
+import { createSim, tick, stage, cycleAssist, effectiveWarp, limitWarp, WARPS } from './core/sim.js';
 import { add, sub, scale, wrapAngle } from './core/vec.js';
 import { createRenderer, MIN_MPP, MAX_MPP } from './render/world.js';
 import { createKeyboard } from './input/keyboard.js';
@@ -81,17 +81,6 @@ async function start() {
     if (document.hidden && sim.state.status !== 'crashed') save(sim, 'auto');
   });
 
-  // Keeps the warp low enough that an impact or encounter does not flash past.
-  function limitWarp() {
-    const s = sim.state;
-    const event = path[0]?.event;
-    if (s.status !== 'flying' || !event || event.type === 'limit' || thrusting(s)) return;
-    // Right after a zone change the old prediction no longer applies.
-    if (path[0].orbit.body !== s.body || event.t <= s.time) return;
-    const left = event.t - s.time;
-    while (s.warpIndex > 0 && WARPS[s.warpIndex] > Math.max(1, left / 2)) s.warpIndex--;
-  }
-
   function frame(now) {
     const elapsed = (now - last) / 1000;
     last = now;
@@ -102,7 +91,7 @@ async function start() {
     const ticks = clock.advance(elapsed);
     const before = sim.state.status;
     for (let i = 0; i < ticks; i++) {
-      limitWarp();
+      limitWarp(sim.state, path);
       previous = snapshot();
       tick(sim, input);
     }
@@ -135,6 +124,8 @@ async function start() {
       }
       shown = { ...shown, r, angle, time };
     }
+    // The prediction is refreshed 10 times a second; the first leg must start at the ship now.
+    if (path[0]?.orbit.body === s.body && shown.body === s.body) path[0].state = { r: shown.r, v: s.v };
     renderer.draw(sim, shown, path, mpp);
     hud(sim);
     requestAnimationFrame(frame);

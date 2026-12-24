@@ -1,5 +1,6 @@
 import { serialize, restore } from '../core/sim.js';
 
+// The 3D game passes slots such as '3d.auto', so the two never mix.
 const key = (slot) => `spaceflightsim.${slot}`;
 
 // Storage can be blocked or full; the game keeps running without it.

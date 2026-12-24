@@ -1,0 +1,120 @@
+// A planet as one mesh that is finest below the camera. All vertices are computed
+// in doubles relative to the camera, so there is no jitter from 1 m to 12,000 km.
+import * as THREE from '../../vendor/three/three.min.js';
+
+const RINGS = 180;
+const SEGMENTS = 128;
+
+const vertexShader = `
+  #include <common>
+  #include <logdepthbuf_pars_vertex>
+  attribute vec3 direction;
+  varying vec3 vDirection;
+  varying vec3 vView;
+  void main() {
+    vDirection = direction;
+    vec4 view = modelViewMatrix * vec4(position, 1.0);
+    vView = view.xyz;
+    gl_Position = projectionMatrix * view;
+    #include <logdepthbuf_vertex>
+  }
+`;
+
+const fragmentShader = `
+  #include <logdepthbuf_pars_fragment>
+  uniform vec3 sun;
+  uniform float radius;
+  uniform float moon;
+  varying vec3 vDirection;
+  varying vec3 vView;
+  float hash(vec3 p) {
+    p = fract(p * 0.3183099 + 0.1);
+    p *= 17.0;
+    return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+  }
+  float noise(vec3 p) {
+    vec3 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+               mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
+  }
+  // Detail finer than a few pixels fades out instead of shimmering.
+  float octave(vec3 p) {
+    float blur = clamp(length(fwidth(p)) * 2.0, 0.0, 1.0);
+    return mix(noise(p), 0.5, blur);
+  }
+  void main() {
+    #include <logdepthbuf_fragment>
+    vec3 d = normalize(vDirection);
+    float land = 0.55 * octave(d * 3.0) + 0.3 * octave(d * 9.0) + 0.15 * octave(d * 27.0);
+    float detail = (octave(d * radius / 2000.0) - 0.5) * 0.2 + (octave(d * radius / 100.0) - 0.5) * 0.2
+                 + (octave(d * radius / 6.0) - 0.5) * 0.25;
+    vec3 color;
+    if (moon > 0.5) {
+      color = vec3(0.42, 0.43, 0.46) * (0.75 + 0.5 * land) - 0.12 * smoothstep(0.62, 0.7, octave(d * 40.0));
+    } else {
+      // The launch site at +Y is always dry land.
+      land = mix(land, 0.57, smoothstep(0.985, 1.0, d.y));
+      color = land > 0.52 ? mix(vec3(0.2, 0.45, 0.2), vec3(0.45, 0.4, 0.25), smoothstep(0.6, 0.75, land))
+                          : vec3(0.07, 0.25, 0.55);
+      color = mix(color, vec3(0.9), 0.6 * smoothstep(0.55, 0.75, octave(d * 7.0 + 11.0)) * step(2000.0, length(vView)));
+    }
+    float light = 0.25 + 0.75 * max(dot(d, sun), 0.0);
+    gl_FragColor = vec4(color * (1.0 + detail) * light, 1.0);
+  }
+`;
+
+export function createPlanet(radius, isMoon, sun) {
+  const count = (RINGS + 1) * (SEGMENTS + 1);
+  const positions = new Float32Array(count * 3);
+  const directions = new Float32Array(count * 3);
+  const index = [];
+  for (let i = 0; i < RINGS; i++) {
+    for (let j = 0; j < SEGMENTS; j++) {
+      const a = i * (SEGMENTS + 1) + j;
+      const b = a + SEGMENTS + 1;
+      index.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('direction', new THREE.BufferAttribute(directions, 3));
+  geometry.setIndex(index);
+  const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
+    vertexShader,
+    fragmentShader,
+    side: THREE.DoubleSide,
+    uniforms: { sun: { value: sun }, radius: { value: radius }, moon: { value: isMoon ? 1 : 0 } },
+  }));
+  mesh.frustumCulled = false;
+
+  const n = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+
+  // `centre` is the planet centre relative to the camera.
+  function update(centre) {
+    const distance = Math.hypot(centre.x, centre.y, centre.z);
+    n.set(-centre.x, -centre.y, -centre.z).divideScalar(distance);
+    e1.set(Math.abs(n.z) < 0.9 ? 0 : 1, 0, Math.abs(n.z) < 0.9 ? 1 : 0).cross(n).normalize();
+    e2.crossVectors(n, e1);
+    const first = Math.min(0.02, (Math.max(distance - radius, 1) / radius) * 0.05);
+    let k = 0;
+    for (let i = 0; i <= RINGS; i++) {
+      const theta = i === 0 ? 0 : first * (Math.PI / first) ** ((i - 1) / (RINGS - 1));
+      const c = Math.cos(theta), s = Math.sin(theta);
+      for (let j = 0; j <= SEGMENTS; j++) {
+        const phi = (j / SEGMENTS) * Math.PI * 2;
+        const u = Math.cos(phi) * s, v = Math.sin(phi) * s;
+        const x = n.x * c + e1.x * u + e2.x * v;
+        const y = n.y * c + e1.y * u + e2.y * v;
+        const z = n.z * c + e1.z * u + e2.z * v;
+        directions[k] = x; positions[k++] = centre.x + radius * x;
+        directions[k] = y; positions[k++] = centre.y + radius * y;
+        directions[k] = z; positions[k++] = centre.z + radius * z;
+      }
+    }
+    geometry.attributes.position.needsUpdate = true;
+    geometry.attributes.direction.needsUpdate = true;
+  }
+
+  return { mesh, update };
+}

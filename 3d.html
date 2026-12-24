@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SpaceFlightSim 3D</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="world" aria-label="Flugansicht"></canvas>
+  <div id="hud" data-crash="Rücktaste: Neustart, O: Autosave laden">
+    <dl class="panel left">
+      <dt>Himmelskörper</dt><dd data-hud="body"></dd>
+      <dt>Höhe</dt><dd data-hud="altitude"></dd>
+      <dt>Tempo</dt><dd data-hud="speed"></dd>
+      <dt>Vertikal</dt><dd data-hud="vertical"></dd>
+      <dt>Seitlich</dt><dd data-hud="sideways"></dd>
+      <dt>Apoapsis</dt><dd data-hud="apoapsis"></dd>
+      <dt>Periapsis</dt><dd data-hud="periapsis"></dd>
+      <dt>Bahnneigung</dt><dd data-hud="inclination"></dd>
+    </dl>
+    <dl class="panel right">
+      <dt>Schub</dt><dd data-hud="throttle"></dd>
+      <dt>Treibstoff (Stufe)</dt><dd data-hud="fuel"></dd>
+      <dt>Delta-v</dt><dd data-hud="deltav"></dd>
+      <dt>je Stufe</dt><dd data-hud="stages"></dd>
+      <dt>Zeitraffer</dt><dd data-hud="warp"></dd>
+      <dt>Lagehilfe</dt><dd data-hud="assist"></dd>
+    </dl>
+    <p class="message" role="status" data-hud="message"></p>
+    <details class="panel help" open>
+      <summary>Steuerung</summary>
+      <p>↑/↓ Schub · X Schub aus · W/S neigen · A/D gieren · Q/E rollen<br>
+      I/K, J/L, H/N Steuerdüsen · T Lagehilfe · Leertaste Stufe trennen<br>
+      , / . Zeitraffer · V Ansicht · M Karte · Maus ziehen und Rad: Kamera<br>
+      F + 1–3 speichern · 1–3 laden · O Autosave · Rücktaste Neustart<br>
+      <a href="index.html">Zur 2D-Version</a></p>
+    </details>
+    <canvas id="navball" width="160" height="160" aria-label="Lageanzeige"></canvas>
+  </div>
+  <script type="module" src="js/3d/main.js"></script>
+</body>
+</html>

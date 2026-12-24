@@ -112,10 +112,10 @@ test('step 6: a coasting ship changes gravity zone under full warp', () => {
 
 test('step 7: landing limits', () => {
   const r = vec(0, 200000);
-  assert.ok(touchdown(r, vec(1.9, -4.9), Math.PI / 2 + 0.17).safe);
-  assert.ok(!touchdown(r, vec(0, -5.1), Math.PI / 2).safe);
-  assert.ok(!touchdown(r, vec(2.1, -1), Math.PI / 2).safe);
-  assert.ok(!touchdown(r, vec(0, -1), Math.PI / 2 + 0.19).safe);
+  assert.ok(touchdown(r, vec(1.9, -4.9), polar(Math.PI / 2 + 0.17)).safe);
+  assert.ok(!touchdown(r, vec(0, -5.1), polar(Math.PI / 2)).safe);
+  assert.ok(!touchdown(r, vec(2.1, -1), polar(Math.PI / 2)).safe);
+  assert.ok(!touchdown(r, vec(0, -1), polar(Math.PI / 2 + 0.19)).safe);
 });
 
 test('step 7: the upper stage can brake and land on the moon', () => {
@@ -184,9 +184,9 @@ test('offline cache lists every file the game needs', async () => {
   const { readdirSync } = await import('node:fs');
   const root = new URL('../', import.meta.url);
   const sw = readFileSync(new URL('sw.js', root), 'utf8');
-  for (const dir of ['js', 'css', 'data']) {
+  for (const dir of ['js', 'css', 'data', 'vendor']) {
     for (const f of readdirSync(new URL(dir, root), { recursive: true })) {
-      if (f.includes('.')) assert.ok(sw.includes(`'${dir}/${f}'`), `${dir}/${f} missing in sw.js`);
+      if (f.includes('.') && !f.endsWith('LICENSE')) assert.ok(sw.includes(`'${dir}/${f}'`), `${dir}/${f} missing in sw.js`);
     }
   }
 });

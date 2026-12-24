@@ -1,5 +1,5 @@
 // Two-body motion with universal variables (elliptic, parabolic, hyperbolic).
-import { vec, add, scale, sub, dot, cross, len } from './vec.js';
+import { add, scale, sub, dot, cross, len } from './vec.js';
 
 function stumpff(z) {
   if (z > 1e-6) {
@@ -83,7 +83,7 @@ export function elements(mu, r, v) {
   const h = cross(r, v);
   const R = len(r);
   const ev = sub(scale(r, dot(v, v) / mu - 1 / R), scale(v, dot(r, v) / mu));
-  const e = len(vec(ev.x, ev.y));
+  const e = len(ev);
   const p = (h * h) / mu;
   const alpha = 2 / R - dot(v, v) / mu;
   const dir = h >= 0 ? 1 : -1;

@@ -1,5 +1,5 @@
 // The whole flight state. One call to tick() is one fixed physics step.
-import { vec, add, sub, scale, len, dot, polar, angleOf, wrapAngle } from './vec.js';
+import { vec, add, sub, scale, len, dot, unit, polar, angleOf, wrapAngle } from './vec.js';
 import { createSystem } from './bodies.js';
 import { propagate } from './orbit.js';
 import { findEvent, switchBody } from './coast.js';
@@ -14,7 +14,7 @@ export const LIMITS = { vertical: 5, sideways: 2, tilt: (10 * Math.PI) / 180 };
 export const ASSIST = ['off', 'hold', 'prograde', 'retrograde'];
 export const SAVE_VERSION = 1;
 
-export function createSim(bodies, catalog) {
+export function createSim(bodies, catalog, attitude = planar) {
   const system = createSystem(bodies);
   const state = {
     version: SAVE_VERSION,
@@ -32,10 +32,12 @@ export function createSim(bodies, catalog) {
     message: '',
     orbit: null, // { body, t, r, v } while coasting
   };
-  return { system, state };
+  attitude.init?.(state);
+  return { system, state, attitude };
 }
 
-export const thrusting = (s) => s.throttle > 0 && s.stages[0].fuel > 0;
+export const thrusting = (s) => (s.throttle > 0 && s.stages[0].fuel > 0) ||
+  Boolean(s.rcs && (s.rcs.x || s.rcs.y || s.rcs.z));
 
 export function effectiveWarp(s) {
   const warp = WARPS[s.warpIndex];
@@ -50,40 +52,49 @@ export function stage(sim) {
   return true;
 }
 
-export function cycleAssist(s) {
-  s.assist = ASSIST[(ASSIST.indexOf(s.assist) + 1) % ASSIST.length];
-  s.hold = s.angle;
+export function cycleAssist(s, modes = ASSIST) {
+  s.assist = modes[(modes.indexOf(s.assist) + 1) % modes.length];
+  s.hold = s.q ? { ...s.q } : s.angle;
 }
+
+// Attitude of the 2D game: one angle in the plane.
+export const planar = {
+  modes: ASSIST,
+  forward: (s) => polar(s.angle),
+  settle(s) { s.angle = s.hold = angleOf(s.r); },
+  extra: () => null,
+  steer(s, input) {
+    const turn = input.turn ?? 0;
+    if (turn) {
+      s.angle = wrapAngle(s.angle + turn * TURN_RATE * STEP);
+      s.hold = s.angle;
+      if (s.assist !== 'off') s.assist = 'hold';
+      return;
+    }
+    if (s.assist === 'off') return;
+    let target = s.hold;
+    if (s.assist === 'prograde') target = angleOf(s.v);
+    if (s.assist === 'retrograde') target = angleOf(s.v) + Math.PI;
+    const error = wrapAngle(target - s.angle);
+    const most = TURN_RATE * STEP;
+    s.angle = wrapAngle(s.angle + Math.max(-most, Math.min(most, error)));
+  },
+};
 
 // Controls run in real time, so warp does not make the ship twitchy.
-function steer(s, input) {
+function steer(sim, input) {
+  const s = sim.state;
   if (s.status === 'crashed') return;
   s.throttle = Math.min(1, Math.max(0, s.throttle + (input.throttle ?? 0) * THROTTLE_RATE * STEP));
-  if (s.status === 'landed') {
-    s.angle = s.hold = angleOf(s.r);
-    return;
-  }
-  const turn = input.turn ?? 0;
-  if (turn) {
-    s.angle = wrapAngle(s.angle + turn * TURN_RATE * STEP);
-    s.hold = s.angle;
-    if (s.assist !== 'off') s.assist = 'hold';
-    return;
-  }
-  if (s.assist === 'off') return;
-  let target = s.hold;
-  if (s.assist === 'prograde') target = angleOf(s.v);
-  if (s.assist === 'retrograde') target = angleOf(s.v) + Math.PI;
-  const error = wrapAngle(target - s.angle);
-  const most = TURN_RATE * STEP;
-  s.angle = wrapAngle(s.angle + Math.max(-most, Math.min(most, error)));
+  if (s.status === 'landed') sim.attitude.settle(s);
+  else sim.attitude.steer(s, input);
 }
 
-export function touchdown(r, v, angle) {
-  const up = scale(r, 1 / len(r));
+export function touchdown(r, v, forward) {
+  const up = unit(r);
   const vertical = dot(v, up);
-  const sideways = Math.abs(v.x * -up.y + v.y * up.x);
-  const tilt = Math.abs(wrapAngle(angle - angleOf(up)));
+  const sideways = len(sub(v, scale(up, vertical)));
+  const tilt = Math.acos(Math.max(-1, Math.min(1, dot(forward, up))));
   const safe = -vertical <= LIMITS.vertical && sideways <= LIMITS.sideways && tilt <= LIMITS.tilt;
   return { safe, vertical, sideways, tilt };
 }
@@ -91,15 +102,16 @@ export function touchdown(r, v, angle) {
 function contact(sim) {
   const s = sim.state;
   const body = sim.system[s.body];
-  const result = touchdown(s.r, s.v, s.angle);
-  s.angle = result.safe ? angleOf(s.r) : s.angle;
-  s.r = polar(angleOf(s.r), body.radius);
+  const result = touchdown(s.r, s.v, sim.attitude.forward(s));
+  s.r = scale(unit(s.r), body.radius);
   s.v = vec();
   s.orbit = null;
   s.throttle = 0;
   s.warpIndex = 0;
+  if (s.rcs) s.rcs = vec();
   if (result.safe) {
     s.status = 'landed';
+    sim.attitude.settle(s);
     s.message = `Gelandet: ${body.name}`;
   } else {
     s.status = 'crashed';
@@ -107,6 +119,16 @@ function contact(sim) {
     s.message = `Absturz: ${Math.abs(result.vertical).toFixed(1)} m/s vertikal, ` +
       `${result.sideways.toFixed(1)} m/s seitlich, ${deg}° Neigung`;
   }
+}
+
+// Keeps the warp low enough that an impact or encounter does not flash past.
+export function limitWarp(s, path) {
+  const event = path[0]?.event;
+  if (s.status !== 'flying' || !event || event.type === 'limit' || thrusting(s)) return;
+  // Right after a zone change the old prediction no longer applies.
+  if (path[0].orbit.body !== s.body || event.t <= s.time) return;
+  const left = event.t - s.time;
+  while (s.warpIndex > 0 && WARPS[s.warpIndex] > Math.max(1, left / 2)) s.warpIndex--;
 }
 
 function gravity(mu, r) {
@@ -121,10 +143,14 @@ function integrate(sim, dt) {
   const active = s.stages[0];
   const flow = active.thrust ? (s.throttle * active.thrust) / (active.isp * G0) : 0;
   const burnTime = flow > 0 ? Math.min(dt, active.fuel / flow) : 0;
-  const thrust = polar(s.angle, s.throttle * active.thrust * (burnTime / dt));
+  const thrust = scale(sim.attitude.forward(s), s.throttle * active.thrust * (burnTime / dt));
+  const extra = sim.attitude.extra(s);
   const mass = totalMass(s.stages);
   const burned = flow * burnTime;
-  const accel = (r, m) => add(gravity(body.mu, r), scale(thrust, 1 / m));
+  const accel = (r, m) => {
+    const a = add(gravity(body.mu, r), scale(thrust, 1 / m));
+    return extra ? add(a, extra) : a;
+  };
 
   const k1v = accel(s.r, mass), k1r = s.v;
   const k2r = add(s.v, scale(k1v, dt / 2));
@@ -187,7 +213,7 @@ function coast(sim, dt) {
 
 export function tick(sim, input = {}) {
   const s = sim.state;
-  steer(s, input);
+  steer(sim, input);
   if (s.status === 'crashed') return;
   const warp = effectiveWarp(s);
 
@@ -219,7 +245,7 @@ export function restore(sim, text) {
   const data = JSON.parse(text);
   const ok = data?.version === SAVE_VERSION && Number.isFinite(data.time) &&
     Number.isFinite(data.r?.x) && Number.isFinite(data.v?.x) && Number.isFinite(data.angle) &&
-    sim.system[data.body] && Array.isArray(data.stages) && data.stages.length > 0;
+    sim.system[data.body] && (!sim.state.q || Number.isFinite(data.q?.w)) && Array.isArray(data.stages) && data.stages.length > 0;
   if (!ok) throw new Error('Spielstand ist ungültig');
   Object.assign(sim.state, data);
 }

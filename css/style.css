@@ -14,3 +14,6 @@ dd { text-align: right; min-width: 6.5em; }
   text-shadow: 0 0 6px #000; pointer-events: none; }
 .help { left: 0.75rem; bottom: 0.75rem; }
 summary { cursor: pointer; }
+a { color: #6fe3ff; }
+#navball { position: fixed; right: 0.75rem; bottom: 0.75rem; border-radius: 50%; }
+#world { touch-action: none; }

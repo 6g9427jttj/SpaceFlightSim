@@ -1,10 +1,13 @@
 // Offline play: serve from the cache, refresh it in the background.
-const CACHE = 'spaceflightsim-v1';
+const CACHE = 'spaceflightsim-v2';
 const FILES = [
-  './', 'index.html', 'css/style.css', 'data/bodies.json', 'data/parts.json',
+  './', 'index.html', '3d.html', 'css/style.css', 'data/bodies.json', 'data/parts.json',
   'js/main.js',
   'js/core/vec.js', 'js/core/loop.js', 'js/core/bodies.js', 'js/core/orbit.js',
   'js/core/coast.js', 'js/core/vessel.js', 'js/core/sim.js',
+  'js/core/quat.js', 'js/core/attitude3d.js', 'js/core/orbit3.js',
+  'js/3d/main.js', 'js/3d/scene.js', 'js/3d/planet.js', 'js/3d/ship.js', 'js/3d/navball.js',
+  'vendor/three/three.min.js',
   'js/render/world.js', 'js/input/keyboard.js', 'js/ui/hud.js', 'js/storage/saves.js',
 ];
 
