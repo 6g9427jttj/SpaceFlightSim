@@ -7,6 +7,7 @@ import { frame3 } from '../core/orbit3.js';
 import { add, sub, scale } from '../core/vec.js';
 import { normalize, quat } from '../core/quat.js';
 import { createKeyboard } from '../input/keyboard.js';
+import { createTouchControls, isTouch } from '../input/touch.js';
 import { createHud } from '../ui/hud.js';
 import { save, load } from '../storage/saves.js';
 import { createScene } from './scene.js';
@@ -21,7 +22,9 @@ async function start() {
   load(sim, AUTO);
 
   const scene = createScene(document.querySelector('#world'), sim.system);
-  const hud = createHud(document.querySelector('#hud'));
+  const hudRoot = document.querySelector('#hud');
+  if (isTouch()) hudRoot.dataset.crash = 'Menü: Neustart oder Autosave';
+  const hud = createHud(hudRoot);
   const navball = createNavball(document.querySelector('#navball'));
   const inclination = document.querySelector('[data-hud="inclination"]');
   const clock = createClock();
@@ -67,6 +70,7 @@ async function start() {
       say(`Platz ${slot} geladen`);
     } else say(`Platz ${slot} ist leer`);
   });
+  createTouchControls(document.body, keys);
   window.addEventListener('keydown', (e) => { if (e.code.startsWith('Arrow')) e.preventDefault(); });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && sim.state.status !== 'crashed') save(sim, AUTO);

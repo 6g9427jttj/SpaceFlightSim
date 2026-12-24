@@ -6,6 +6,7 @@ import { bodyState } from '../core/bodies.js';
 import { frame3 } from '../core/orbit3.js';
 import { createPlanet } from './planet.js';
 import { createShip } from './ship.js';
+import { attachGestures } from '../input/gestures.js';
 
 export const VIEWS = ['chase', 'cockpit', 'map'];
 const POINTS = 360;
@@ -80,22 +81,22 @@ export function createScene(canvas, system) {
   const chase = { yaw: 0, pitch: 0.15, distance: 40 };
   const map = { yaw: 0, pitch: 1.2, distance: 4e6 };
   let view = 'chase';
-  let drag = null;
-  canvas.addEventListener('pointerdown', (e) => { drag = e; canvas.setPointerCapture(e.pointerId); });
-  canvas.addEventListener('pointerup', () => { drag = null; });
-  canvas.addEventListener('pointercancel', () => { drag = null; });
-  canvas.addEventListener('pointermove', (e) => {
-    if (!drag || view === 'cockpit') return;
-    const c = view === 'map' ? map : chase;
-    c.yaw -= (e.clientX - drag.clientX) * 0.006;
-    c.pitch = Math.min(1.5, Math.max(-1.5, c.pitch + (e.clientY - drag.clientY) * 0.006));
-    drag = e;
+  function zoom(factor) {
+    if (view === 'map') map.distance = Math.min(8e7, Math.max(8e5, map.distance * factor));
+    else chase.distance = Math.min(2000, Math.max(12, chase.distance * factor));
+  }
+  attachGestures(canvas, {
+    zoom,
+    drag(dx, dy) {
+      if (view === 'cockpit') return;
+      const c = view === 'map' ? map : chase;
+      c.yaw -= dx * 0.006;
+      c.pitch = Math.min(1.5, Math.max(-1.5, c.pitch + dy * 0.006));
+    },
   });
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
-    const factor = Math.exp(e.deltaY * 0.0012);
-    if (view === 'map') map.distance = Math.min(8e7, Math.max(8e5, map.distance * factor));
-    else chase.distance = Math.min(2000, Math.max(12, chase.distance * factor));
+    zoom(Math.exp(e.deltaY * 0.0012));
   }, { passive: false });
 
   // A level reference direction, carried along as the ship moves around a body.
@@ -104,6 +105,8 @@ export function createScene(canvas, system) {
   function resize() {
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
     camera.aspect = canvas.clientWidth / canvas.clientHeight;
+    // On a tall screen, widen the view so the sides are not cut off.
+    camera.fov = camera.aspect < 1 ? 75 : 60;
     camera.updateProjectionMatrix();
   }
   window.addEventListener('resize', resize);

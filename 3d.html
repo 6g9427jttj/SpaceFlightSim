@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>SpaceFlightSim 3D</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
@@ -23,7 +23,7 @@
       <dt>Schub</dt><dd data-hud="throttle"></dd>
       <dt>Treibstoff (Stufe)</dt><dd data-hud="fuel"></dd>
       <dt>Delta-v</dt><dd data-hud="deltav"></dd>
-      <dt>je Stufe</dt><dd data-hud="stages"></dd>
+      <dt class="extra">je Stufe</dt><dd class="extra" data-hud="stages"></dd>
       <dt>Zeitraffer</dt><dd data-hud="warp"></dd>
       <dt>Lagehilfe</dt><dd data-hud="assist"></dd>
     </dl>
@@ -37,6 +37,28 @@
       <a href="index.html">Zur 2D-Version</a></p>
     </details>
     <canvas id="navball" width="160" height="160" aria-label="Lageanzeige"></canvas>
+  </div>
+  <div class="touch">
+    <nav class="toolbar">
+      <button type="button" data-key="Comma" aria-label="Zeitraffer langsamer">«</button><button type="button" data-key="Period" aria-label="Zeitraffer schneller">»</button><button type="button" data-key="KeyT" aria-label="Lagehilfe wechseln">Lage</button><button type="button" data-key="KeyM" aria-label="Karte ein oder aus">Karte</button><button type="button" data-key="KeyV" aria-label="Ansicht wechseln">Sicht</button>
+      <button type="button" data-toggle=".rcs" aria-pressed="false" aria-label="Steuerdüsen zeigen">Düsen</button>
+      <details class="menu">
+        <summary aria-label="Menü">☰</summary>
+        <div class="sheet"><button type="button" data-key="Digit1" aria-label="Spielstand 1 speichern" data-with="KeyF">Speichern 1</button><button type="button" data-key="Digit1" aria-label="Spielstand 1 laden">Laden 1</button><button type="button" data-key="Digit2" aria-label="Spielstand 2 speichern" data-with="KeyF">Speichern 2</button><button type="button" data-key="Digit2" aria-label="Spielstand 2 laden">Laden 2</button><button type="button" data-key="Digit3" aria-label="Spielstand 3 speichern" data-with="KeyF">Speichern 3</button><button type="button" data-key="Digit3" aria-label="Spielstand 3 laden">Laden 3</button><button type="button" data-key="KeyO" aria-label="Autosave laden">Autosave</button><button type="button" data-key="Backspace" aria-label="Neu starten">Neustart</button><a href="index.html">2D-Version</a></div>
+      </details>
+    </nav>
+    <div class="cluster rcs">
+      <button type="button" data-key="KeyN" aria-label="Düsen rückwärts">zurück</button><button type="button" data-key="KeyI" aria-label="Düsen nach oben">oben</button><button type="button" data-key="KeyH" aria-label="Düsen vorwärts">vor</button>
+      <button type="button" data-key="KeyJ" aria-label="Düsen nach links">links</button><button type="button" data-key="KeyK" aria-label="Düsen nach unten">unten</button><button type="button" data-key="KeyL" aria-label="Düsen nach rechts">rechts</button>
+    </div>
+    <div class="cluster bottom-left three">
+      <button type="button" data-key="KeyQ" aria-label="Nach links rollen">⟲</button><button type="button" data-key="KeyW" aria-label="Nase nach unten neigen">▲</button><button type="button" data-key="KeyE" aria-label="Nach rechts rollen">⟳</button>
+      <button type="button" data-key="KeyA" aria-label="Nach links gieren">◀</button><button type="button" data-key="KeyS" aria-label="Nase nach oben ziehen">▼</button><button type="button" data-key="KeyD" aria-label="Nach rechts gieren">▶</button>
+    </div>
+    <div class="cluster bottom-right two">
+      <button type="button" data-key="ArrowUp" aria-label="Mehr Schub">Schub +</button><button type="button" data-key="Space" aria-label="Stufe trennen">Stufe</button>
+      <button type="button" data-key="ArrowDown" aria-label="Weniger Schub">Schub −</button><button type="button" data-key="KeyX" aria-label="Schub aus">Aus</button>
+    </div>
   </div>
   <script type="module" src="js/3d/main.js"></script>
 </body>

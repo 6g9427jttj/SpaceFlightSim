@@ -25,6 +25,10 @@ Ein Webserver ist nötig (ES-Module); nach dem ersten Laden läuft das Spiel auc
 | K + 1–3, 1–3 | Speichern, Laden |
 | L, R | Autosave laden, Neustart |
 
+## Auf dem Handy
+
+Beide Versionen zeigen auf Touch-Geräten Bildschirmtasten: Flugsteuerung unten, Zeitraffer, Lagehilfe, Karte und Menü (Speichern, Laden, Neustart) oben. Zwei Finger zoomen, in 3D dreht ein Finger die Kamera. Hoch- und Querformat.
+
 ## Stand (MVP, Schritte 1–7 des Plans)
 
 - [x] Fester Physik-Takt (120 Hz)

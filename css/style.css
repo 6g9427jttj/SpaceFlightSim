@@ -1,7 +1,7 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { height: 100%; overflow: hidden; background: #05070f; color: #e8ecf4;
   font: 14px/1.4 system-ui, sans-serif; }
-#world { display: block; width: 100%; height: 100%; }
+#world { display: block; width: 100%; height: 100%; touch-action: none; }
 .panel { position: fixed; padding: 0.6rem 0.8rem; border-radius: 8px;
   background: rgb(12 18 36 / 80%); border: 1px solid rgb(255 255 255 / 12%); }
 dl.panel { top: 0.75rem; display: grid; grid-template-columns: auto auto; gap: 0.1rem 0.9rem;
@@ -16,4 +16,60 @@ dd { text-align: right; min-width: 6.5em; }
 summary { cursor: pointer; }
 a { color: #6fe3ff; }
 #navball { position: fixed; right: 0.75rem; bottom: 0.75rem; border-radius: 50%; }
-#world { touch-action: none; }
+
+/* On-screen controls: only for touch screens and narrow windows. */
+.touch { display: none; }
+@media (pointer: coarse), (max-width: 700px) {
+  :root {
+    --top: max(6px, env(safe-area-inset-top));
+    --bottom: max(8px, env(safe-area-inset-bottom));
+    --left: max(6px, env(safe-area-inset-left));
+    --right: max(6px, env(safe-area-inset-right));
+  }
+  body { height: 100dvh; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+  .touch { display: block; }
+  .help { display: none; }
+  .panel { padding: 0.35rem 0.5rem; }
+  dl.panel { top: calc(var(--top) + 50px); font-size: 11px; line-height: 1.35; column-gap: 0.5rem; }
+  .left { left: var(--left); }
+  .right { right: var(--right); }
+  dd { min-width: 5em; }
+  .extra { display: none; }
+  .message { top: 34%; padding: 0 12px; font-size: 1rem; }
+  button, summary { font: inherit; font-size: 13px; color: #e8ecf4; min-width: 44px; height: 44px;
+    border-radius: 10px; border: 1px solid rgb(255 255 255 / 18%); background: rgb(12 18 36 / 70%);
+    touch-action: none; cursor: pointer; }
+  button.down, button[aria-pressed='true'] { background: #24507a; }
+  .toolbar { position: fixed; top: var(--top); left: var(--left); right: var(--right); display: flex;
+    justify-content: center; gap: 4px; z-index: 2; }
+  .toolbar > button { flex: 0 1 56px; min-width: 40px; padding: 0; }
+  .menu summary { list-style: none; width: 44px; display: grid; place-items: center; touch-action: manipulation; }
+  .menu summary::-webkit-details-marker { display: none; }
+  .sheet { position: fixed; top: calc(var(--top) + 50px); right: var(--right); display: grid;
+    grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px; border-radius: 12px; background: #0c1224;
+    border: 1px solid rgb(255 255 255 / 18%); max-height: calc(100dvh - 70px); overflow-y: auto; }
+  .sheet button { padding: 0 14px; }
+  .sheet a { grid-column: 1 / -1; padding: 10px; text-align: center; }
+  .cluster { position: fixed; display: grid; gap: 6px; }
+  .cluster button { width: 52px; height: 52px; font-size: 18px; padding: 0; }
+  .cluster.two { grid-template-columns: repeat(2, 52px); }
+  .cluster.three { grid-template-columns: repeat(3, 52px); }
+  .bottom-left { left: var(--left); bottom: var(--bottom); }
+  .bottom-right { right: var(--right); bottom: var(--bottom); }
+  .bottom-right button { font-size: 12px; }
+  .rcs { display: none; left: var(--left); bottom: calc(var(--bottom) + 122px); grid-template-columns: repeat(3, 52px); }
+  .rcs.open { display: grid; }
+  .rcs button { font-size: 11px; height: 44px; }
+  #navball { width: 92px; height: 92px; right: var(--right); bottom: calc(var(--bottom) + 122px); }
+}
+/* Phones held sideways: little height, plenty of width. */
+@media (pointer: coarse) and (max-height: 500px) {
+  dl.panel { top: var(--top); }
+  .toolbar { left: 190px; right: 190px; }
+  .cluster button { width: 50px; height: 50px; }
+  .rcs { left: calc(var(--left) + 176px); bottom: var(--bottom); }
+  .rcs button { height: 50px; }
+  #navball { right: calc(var(--right) + 118px); bottom: var(--bottom); }
+  .message { top: 24%; }
+}

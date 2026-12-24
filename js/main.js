@@ -5,6 +5,8 @@ import { createSim, tick, stage, cycleAssist, effectiveWarp, limitWarp, WARPS } 
 import { add, sub, scale, wrapAngle } from './core/vec.js';
 import { createRenderer, MIN_MPP, MAX_MPP } from './render/world.js';
 import { createKeyboard } from './input/keyboard.js';
+import { createTouchControls, isTouch } from './input/touch.js';
+import { attachGestures } from './input/gestures.js';
 import { createHud } from './ui/hud.js';
 import { save, load } from './storage/saves.js';
 
@@ -20,7 +22,9 @@ async function start() {
 
   const canvas = document.querySelector('#world');
   const renderer = createRenderer(canvas);
-  const hud = createHud(document.querySelector('#hud'));
+  const hudRoot = document.querySelector('#hud');
+  if (isTouch()) hudRoot.dataset.crash = 'Menü: Neustart oder Autosave';
+  const hud = createHud(hudRoot);
   const clock = createClock();
   let mpp = 0.2;
   let path = [];
@@ -72,6 +76,8 @@ async function start() {
     actions[code]?.();
   });
 
+  createTouchControls(document.body, keys);
+  attachGestures(canvas, { zoom });
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
     zoom(Math.exp(e.deltaY * 0.0015));
