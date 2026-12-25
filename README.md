@@ -51,7 +51,7 @@ Beide Versionen zeigen auf Touch-Geräten Bildschirmtasten: Flugsteuerung unten,
 - [x] Raketenbau auf einem Raster (7 × 16): Teile neben- und übereinander, mehrere Triebwerke je Stufe, eine Reihe mit Stufentrenner beendet eine Stufe, Delta-v und Schub/Gewicht je Stufe
 - [x] Ton, Gamepad, Tastenbelegung (unter „Optionen“)
 
-Abweichungen vom Plan: Manöver werden mit Tasten statt Ziehgriffen eingestellt. Steuerdüsen verbrauchen keinen Treibstoff und werden unter 200 m zur Station feiner. 2.0-Funktionen (prozedurale Welten, Handel, Kampf, Geisterflüge, Mehrspieler) fehlen.
+Abweichungen vom Plan: Manöver werden mit Tasten statt Ziehgriffen eingestellt. Steuerdüsen haben eigenes Gas (200 m/s, an der Station aufgefüllt) und werden unter 200 m zur Station feiner. 2.0-Funktionen (prozedurale Welten, Handel, Kampf, Geisterflüge, Mehrspieler) fehlen.
 
 ## 3D-Version
 
@@ -69,7 +69,7 @@ Abweichungen vom Plan: Manöver werden mit Tasten statt Ziehgriffen eingestellt.
 | F + 1–3, 1–3 | Speichern, Laden |
 | O, Rücktaste | Autosave laden, Neustart |
 
-Die 3D-Version hat dieselben Funktionen, Manöverknoten zusätzlich mit Normal-Anteil. Die Mondbahn ist noch nicht geneigt.
+Die 3D-Version hat dieselben Funktionen, Manöverknoten zusätzlich mit Normal-Anteil. Die Mondbahn ist hier um 6° geneigt.
 
 Seit Dezember 2026 wird an der 3D-Version weitergebaut. Zusätzlich zur 2D-Version:
 

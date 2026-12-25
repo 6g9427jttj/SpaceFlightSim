@@ -47,6 +47,7 @@ export function createHud(root) {
     set('stages', dv.map((v, i) => `${i + 1}: ${Math.round(v)}`).join(' · '));
     set('warp', `${effectiveWarp(s).toLocaleString('de-DE')}×`);
     set('assist', ASSIST[s.assist]);
+    set('gas', `${Math.round(s.gas)} m/s`);
     const size = equipment(sim.parts, s.stages).battery;
     set('power', `${Math.round((100 * s.charge) / size)} % ${inSunlight(sim) ? '☀' : 'Schatten'}`);
     const via = link(sim);

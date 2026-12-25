@@ -1,5 +1,5 @@
 // Offline play: serve from the cache, refresh it in the background.
-const CACHE = 'spaceflightsim-v12';
+const CACHE = 'spaceflightsim-v13';
 const FILES = [
   './', 'index.html', '3d.html', 'css/style.css', 'data/bodies.json', 'data/parts.json', 'data/missions.json',
   'js/main.js',

@@ -323,8 +323,7 @@ export function createScene(canvas, system, catalog) {
     if (view === 'map') {
       if (!moonOrbit.userData.built) {
         moonOrbit.userData.built = true;
-        setLine(moonOrbit, (f) => vec(Math.cos(f * Math.PI * 2) * system.moon.orbitRadius,
-          Math.sin(f * Math.PI * 2) * system.moon.orbitRadius, 0));
+        setLine(moonOrbit, (f) => bodyState(system, 'moon', (f * Math.PI * 2) / system.moon.rate).r);
       }
       toThree(moonOrbit.position, relative(vec()));
     }

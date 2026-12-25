@@ -11,12 +11,15 @@ export function createSystem(data) {
   return { home, moon, station: data.station };
 }
 
+// Leans an orbit drawn in the flat plane about the x axis (3D only).
+const tilted = (m, p) => (m.tilt ? vec(p.x, p.y * Math.cos(m.tilt), p.y * Math.sin(m.tilt)) : p);
+
 // Position and velocity of a body relative to the home planet at time t.
 export function bodyState(system, id, t) {
   if (id === 'home') return { r: vec(), v: vec() };
   const m = system.moon;
   const a = m.phase + m.rate * t;
-  return { r: polar(a, m.orbitRadius), v: polar(a + Math.PI / 2, m.orbitRadius * m.rate) };
+  return { r: tilted(m, polar(a, m.orbitRadius)), v: tilted(m, polar(a + Math.PI / 2, m.orbitRadius * m.rate)) };
 }
 
 export const altitude = (body, r) => len(r) - body.radius;

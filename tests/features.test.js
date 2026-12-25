@@ -375,3 +375,29 @@ test('a renamed craft keeps its identity', () => {
   assert.ok(switchTo(sim, s.fleet[0].id));
   assert.deepEqual(s.fleet.map((c) => c.id), [first.id]);
 });
+
+test('thrusters run out of gas and are refilled at the station', () => {
+  const sim = fresh();
+  const s = sim.state;
+  inOrbit(sim, 100000);
+  s.gas = 1;
+  for (let i = 0; i < 240; i++) tick(sim, { forward: 1 });
+  assert.equal(s.gas, 0);
+  assert.equal(s.message, 'Düsengas leer');
+  s.status = 'docked';
+  s.dockedTo = 'station';
+  tick(sim);
+  assert.equal(s.gas, 200);
+});
+
+test('the Moon orbit is tilted in 3D only, at the same distance', () => {
+  const flat = fresh(), solid = fresh(spatial);
+  for (const t of [0, 5000, 40000]) {
+    const a = bodyState(flat.system, 'moon', t).r, b = bodyState(solid.system, 'moon', t).r;
+    assert.ok(!a.z);
+    assert.ok(Math.abs(len(a) - len(b)) < 1e-3);
+  }
+  const top = bodyState(solid.system, 'moon', (Math.PI / 2 - solid.system.moon.phase) / solid.system.moon.rate).r;
+  assert.ok(Math.abs(top.z / len(top) - Math.sin(Math.PI / 30)) < 1e-6);
+  assert.ok(Math.abs(top.z) < solid.system.moon.soi, 'still reachable without a plane change');
+});

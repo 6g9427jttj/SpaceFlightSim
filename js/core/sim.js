@@ -16,8 +16,9 @@ export const TURN_RATE = Math.PI / 2;
 export const THROTTLE_RATE = 0.5;
 export const LIMITS = { vertical: 5, sideways: 2, tilt: (10 * Math.PI) / 180 };
 export const ASSIST = ['off', 'hold', 'prograde', 'retrograde'];
-export const RCS = 2; // m/s²; thrusters do not use fuel
+export const RCS = 2; // m/s²; thrusters run on their own gas, not on engine fuel
 export const FINE_RCS = 0.2; // close to the station
+export const GAS = 200; // m/s of thruster speed change in the tanks
 export const CHUTE = { altitude: 5000, speed: 250, area: 5000, seconds: 5 };
 const BODY_DRAG = 3; // drag area of the bare ship, m²
 // Heat is a single number: 1 destroys a bare ship, the shield raises that to 5.
@@ -30,6 +31,7 @@ export const SAVE_VERSION = 1;
 
 export function createSim(bodies, catalog, attitude = planar) {
   const system = createSystem(bodies);
+  if (attitude.tiltedMoon) system.moon.tilt = ((system.moon.inclination ?? 0) * Math.PI) / 180;
   const state = {
     version: SAVE_VERSION,
     time: 0,
@@ -47,6 +49,7 @@ export function createSim(bodies, catalog, attitude = planar) {
     orbit: null, // { body, t, r, v } while coasting
     node: null,
     rcs: vec(),
+    gas: GAS,
     fine: false,
     inAir: false,
     chute: 0, // 0 packed, up to 1 fully open
@@ -176,6 +179,7 @@ function steer(sim, input) {
     }
     const before = { q: s.q, angle: s.angle };
     sim.attitude.steer(s, input);
+    if (!(s.gas > 0)) s.rcs = vec();
     const turned = before.q
       ? 2 * Math.acos(Math.min(1, Math.abs(before.q.x * s.q.x + before.q.y * s.q.y + before.q.z * s.q.z + before.q.w * s.q.w)))
       : Math.abs(wrapAngle(s.angle - before.angle));
@@ -280,6 +284,10 @@ function integrate(sim, dt) {
   s.r = add(s.r, sum(k1r, k2r, k3r, k4r));
   s.v = add(s.v, sum(k1v, k2v, k3v, k4v));
   active.fuel = active.fuel - burned < 1e-6 ? 0 : active.fuel - burned;
+  if (extra) {
+    s.gas = Math.max(0, s.gas - len(extra) * dt);
+    if (!s.gas) s.message = 'Düsengas leer';
+  }
   s.time += dt;
   if (s.node) {
     let added = scale(thrust, dt / mass);
@@ -417,6 +425,7 @@ function advance(sim) {
   if (s.status === 'docked') {
     s.time += STEP * effectiveWarp(s);
     Object.assign(s, targetState(sim.system, s, s.dockedTo ?? STATION));
+    if ((s.dockedTo ?? STATION) === STATION) s.gas = GAS;
     return;
   }
 

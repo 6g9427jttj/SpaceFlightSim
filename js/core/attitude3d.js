@@ -24,6 +24,7 @@ export function assistDirection(s) {
 }
 
 export const spatial = {
+  tiltedMoon: true, // the flat game keeps everything in one plane
   modes: MODES,
   init(s) {
     // Nose up, pitching down tilts east, along the moon's direction of travel.
