@@ -9,6 +9,7 @@ Diese Datei beschreibt, was das Spiel kann, wo die Regeln stehen und was noch fe
 | Funktion | Regeln | 3D-Darstellung | Stand in 2D | Zum Nachziehen |
 | --- | --- | --- | --- | --- |
 | Explosion beim Aufprall | `state.impact = { speed, cause }` in `core/sim.js` | `3d/explosion.js` | Nur Meldung | In `render/world.js` auf `impact` reagieren: Feuerball und Trümmer aus den Teilen von `layout()` |
+| Explosionsgeräusch | `boom()` in `app/sound.js` | gemeinsam | Wirkt | – |
 | Kollision mit Station oder Schiff | `CRASH` in `core/sim.js`: näher als 4 m und schneller als 4 m/s | wie oben | Regel wirkt, ohne Effekt | wie oben |
 | Hitzeschild, Verschleiß, Verlust von Außenteilen | `HEAT`, `shieldCover`, `burnOff` in `core/sim.js` | Glühen und Plasmaschweif in `3d/ship.js` | Regeln und Anzeige wirken, altes Glühen | Schweif gegen die Flugrichtung zeichnen |
 | Baukasten mit Ziehen und Einrasten | `core/assembly.js` | `3d/builder.js` | Rasterbaukasten `app/dialogs.js` | `assembly.js` wiederverwenden; nur Zeigen und Treffererkennung in 2D schreiben |
@@ -39,7 +40,7 @@ Diese Datei beschreibt, was das Spiel kann, wo die Regeln stehen und was noch fe
 - Rückgängig und Wiederholen, Entf löscht, Pfeiltasten schieben das gewählte Teil.
 - Leere Fläche ziehen: drehen und verschieben. Rad oder zwei Finger: Zoom.
 - Das Speicherformat ist unverändert: `[{ id, x, y }]` auf 7 × 16 Feldern. Entwürfe funktionieren in beiden Versionen gleich.
-- Bekannte Grenze: Landebeine erscheinen im Baukasten dort, wo das Teil im Raster liegt; im Flug stehen immer vier Beine unten am Schiff.
+- Landebeine stehen im Baukasten wie im Flug als vier Beine unten am Schiff, egal in welchem Feld das Teil liegt. Antippen eines Beins wählt das Teil.
 
 ## Leistung
 

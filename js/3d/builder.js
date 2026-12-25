@@ -5,7 +5,7 @@ import { checkDesign, designStats, toCells, rowsOf, CELL_WIDTH, STARTER, MOON_SH
 import { CENTRE, mirrored, occupant, openSpots, snap, insertPair, remove, moduleAbove, move } from '../core/assembly.js';
 import { equipment } from '../core/power.js';
 import { totalMass, createStages } from '../core/vessel.js';
-import { partPieces, merge, partMaterial } from './models.js';
+import { partPieces, legsAround, merge, partMaterial } from './models.js';
 
 const EMPTY_ROW = 1.6;
 const number = (n) => Math.round(n).toLocaleString('de-DE');
@@ -54,6 +54,11 @@ export function createBuilder(catalog, { design, launch }) {
   const worldX = (x, id) => (x - CENTRE) * CELL_WIDTH * (height(id) ? 1 : 0.65);
 
   function meshFor(id, x, y, mat) {
+    // Landing legs stand around the base wherever the part sits, just as in flight.
+    if (id === 'legs') {
+      const low = cells.filter((c) => c.y === 0 && c.id !== 'legs').map((c) => worldX(c.x, c.id));
+      return new THREE.Mesh(merge([{ pieces: legsAround(low) }]), mat);
+    }
     const mesh = new THREE.Mesh(merge([{ pieces: partPieces(id, partHeight(id, y) || 1, Math.sign(x - CENTRE)) }]), mat);
     mesh.position.set(worldX(x, id), floor[y], 0);
     return mesh;

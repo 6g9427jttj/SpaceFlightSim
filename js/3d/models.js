@@ -158,6 +158,12 @@ export function leg(a, centre, reach) {
   ];
 }
 
+// Four legs around the lowest parts; `low` are their distances from the axis.
+export function legsAround(low) {
+  const min = Math.min(0, ...low), max = Math.max(0, ...low);
+  return Array.from({ length: 4 }, (_, i) => leg(Math.PI / 4 + (i * Math.PI) / 2, (min + max) / 2, (max - min) / 2 + 1.25)).flat();
+}
+
 const cache = new Map();
 
 // The pieces of one part, bottom centre at the origin. `side` is -1, 0 or 1.

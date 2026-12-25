@@ -279,7 +279,10 @@ export async function startGame(view) {
     }
     if (s.message !== message) {
       message = s.message;
-      if (message) sound.beep(s.status === 'crashed' ? 150 : 520);
+      if (message) {
+        if (s.status === 'crashed') sound.boom(s.impact?.speed);
+        else sound.beep(520);
+      }
     }
     sound.engine(!paused && thrusting(s) && s.status === 'flying' ? Math.max(0.15, s.throttle) : 0);
 

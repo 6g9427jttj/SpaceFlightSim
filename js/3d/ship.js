@@ -2,7 +2,7 @@
 import * as THREE from '../../vendor/three/three.min.js';
 import { layout, layoutHeight } from '../core/design.js';
 import { reducedMotion } from '../app/settings.js';
-import { partPieces, leg, merge, partMaterial, stationPieces } from './models.js';
+import { partPieces, legsAround, merge, partMaterial, stationPieces } from './models.js';
 import { puff } from './explosion.js';
 
 const additive = (color, opacity) => new THREE.MeshBasicMaterial({
@@ -53,11 +53,8 @@ export function createShip(catalog) {
     pieces = parts.filter((p) => p.id !== 'legs')
       .map(({ id, x, y, h }) => ({ pieces: partPieces(id, h, Math.sign(x)), x, y }));
     if (parts.some((p) => p.id === 'legs')) {
-      // Four legs around the lowest parts.
       const low = parts.filter((p) => p.y < 0.1 && p.id !== 'legs').map((p) => p.x);
-      const centre = (Math.min(0, ...low) + Math.max(0, ...low)) / 2;
-      const reach = (Math.max(0, ...low) - Math.min(0, ...low)) / 2 + 1.25;
-      for (let i = 0; i < 4; i++) pieces.push({ pieces: leg(Math.PI / 4 + (i * Math.PI) / 2, centre, reach), x: 0, y: 0 });
+      pieces.push({ pieces: legsAround(low), x: 0, y: 0 });
     }
     body.geometry.dispose();
     body.geometry = merge(pieces);
