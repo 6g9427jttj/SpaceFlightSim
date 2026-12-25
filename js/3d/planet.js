@@ -1,5 +1,6 @@
-// A planet as one mesh that is finest below the camera. All vertices are computed
-// in doubles relative to the camera, so there is no jitter from 1 m to 12,000 km.
+// A planet as one mesh that is finest below the camera. Vertices are computed in
+// doubles relative to an anchor under the camera and only rebuilt once the camera
+// has moved noticeably, so there is no jitter from 1 m to 12,000 km and little work.
 import * as THREE from '../../vendor/three/three.min.js';
 
 const RINGS = 180;
@@ -88,15 +89,27 @@ export function createPlanet(radius, isMoon, sun) {
   }));
   mesh.frustumCulled = false;
 
-  const n = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+  const n = new THREE.Vector3(), anchor = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+
+  // Camera position (from the planet centre) used for the current mesh.
+  let builtX = 0, builtY = 0, builtZ = 0, built = -1;
 
   // `centre` is the planet centre relative to the camera.
   function update(centre) {
     const distance = Math.hypot(centre.x, centre.y, centre.z);
+    const height = Math.max(distance - radius, 1);
+    const moved = Math.hypot(-centre.x - builtX, -centre.y - builtY, -centre.z - builtZ);
+    if (built >= 0 && moved < Math.max(1, height * 0.03)) {
+      mesh.position.set(centre.x + anchor.x, centre.y + anchor.y, centre.z + anchor.z);
+      return false;
+    }
+    builtX = -centre.x; builtY = -centre.y; builtZ = -centre.z; built = 0;
     n.set(-centre.x, -centre.y, -centre.z).divideScalar(distance);
     e1.set(Math.abs(n.z) < 0.9 ? 0 : 1, 0, Math.abs(n.z) < 0.9 ? 1 : 0).cross(n).normalize();
     e2.crossVectors(n, e1);
     const first = Math.min(0.02, (Math.max(distance - radius, 1) / radius) * 0.05);
+    anchor.copy(n).multiplyScalar(radius);
+    mesh.position.set(centre.x + anchor.x, centre.y + anchor.y, centre.z + anchor.z);
     let k = 0;
     for (let i = 0; i <= RINGS; i++) {
       const theta = i === 0 ? 0 : first * (Math.PI / first) ** ((i - 1) / (RINGS - 1));
@@ -107,13 +120,14 @@ export function createPlanet(radius, isMoon, sun) {
         const x = n.x * c + e1.x * u + e2.x * v;
         const y = n.y * c + e1.y * u + e2.y * v;
         const z = n.z * c + e1.z * u + e2.z * v;
-        directions[k] = x; positions[k++] = centre.x + radius * x;
-        directions[k] = y; positions[k++] = centre.y + radius * y;
-        directions[k] = z; positions[k++] = centre.z + radius * z;
+        directions[k] = x; positions[k++] = radius * x - anchor.x;
+        directions[k] = y; positions[k++] = radius * y - anchor.y;
+        directions[k] = z; positions[k++] = radius * z - anchor.z;
       }
     }
     geometry.attributes.position.needsUpdate = true;
     geometry.attributes.direction.needsUpdate = true;
+    return true;
   }
 
   return { mesh, update };

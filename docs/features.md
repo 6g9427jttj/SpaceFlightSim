@@ -1,0 +1,65 @@
+# Funktionen und Stand je Version
+
+Diese Datei beschreibt, was das Spiel kann, wo die Regeln stehen und was noch fehlt, um eine Funktion der 3D-Version nach 2D zu übernehmen. Seit Dezember 2026 wird an der 3D-Version weitergebaut.
+
+**Faustregel:** Alles unter `js/core/` und `js/app/` ist gemeinsam. Wer dort eine Regel ändert, ändert beide Versionen. 2D braucht meist nur eine eigene Darstellung (`js/render/world.js`, `index.html`).
+
+## Neu in 3D
+
+| Funktion | Regeln | 3D-Darstellung | Stand in 2D | Zum Nachziehen |
+| --- | --- | --- | --- | --- |
+| Explosion beim Aufprall | `state.impact = { speed, cause }` in `core/sim.js` | `3d/explosion.js` | Nur Meldung | In `render/world.js` auf `impact` reagieren: Feuerball und Trümmer aus den Teilen von `layout()` |
+| Kollision mit Station oder Schiff | `CRASH` in `core/sim.js`: näher als 4 m und schneller als 4 m/s | wie oben | Regel wirkt, ohne Effekt | wie oben |
+| Hitzeschild, Verschleiß, Verlust von Außenteilen | `HEAT`, `shieldCover`, `burnOff` in `core/sim.js` | Glühen und Plasmaschweif in `3d/ship.js` | Regeln und Anzeige wirken, altes Glühen | Schweif gegen die Flugrichtung zeichnen |
+| Baukasten mit Ziehen und Einrasten | `core/assembly.js` | `3d/builder.js` | Rasterbaukasten `app/dialogs.js` | `assembly.js` wiederverwenden; nur Zeigen und Treffererkennung in 2D schreiben |
+| Detaillierte Teile | Maße aus `data/parts.json`, Anordnung aus `layout()` | `3d/models.js` | Rechtecke | Eigene 2D-Zeichnung je Teil |
+| Sparsames Rendern | – | siehe unten | – | HUD mit 15 Hz wirkt schon in 2D |
+
+## Hitze
+
+- Die Hitze ist eine Zahl. Sie folgt `Luftdichte × Tempo³` mit 4 s Trägheit und klingt außerhalb der Luft ab.
+- Ohne Schutz zerstört 1 das Schiff, mit voll wirkendem Hitzeschild 5.
+- Der Schild wirkt, wenn er in der untersten noch vorhandenen Stufe sitzt und voraus fliegt. Bis etwa 32° Abweichung vom Rückwärtsflug voll, ab 60° gar nicht, dazwischen gleitend.
+- Oberhalb von Hitze 1 brennt der Schild ab (1,2 % je Sekunde und Einheit darüber). Leer schützt er nicht mehr.
+- Oberhalb von 0,7 ohne mindestens halben Schutz verglühen Solarzellen, Antenne und Parabolantenne.
+- Anzeige unten: Hitze in Prozent der Grenze, Zustand des Schilds, ab 70 % rot.
+
+## Aufprall
+
+- Weiche Landung: höchstens 5 m/s senkrecht, 2 m/s seitlich, 10° Neigung (5° ohne Beine).
+- Jeder härtere Aufprall zerstört das Schiff. Die Größe der Explosion wächst mit dem Tempo.
+- „Weniger Bewegung“ zeigt die Trümmer als Standbild.
+
+## Baukasten (3D)
+
+- Teil aus dem Regal auf das Schiff ziehen, oder antippen und dann die Stelle antippen. Grüne Punkte zeigen freie Anschlüsse.
+- Nahe am Schiff rastet das Teil ein. Auf ein Teil gezogen, wird es davor oder dahinter eingeschoben (untere oder obere Hälfte).
+- Teile am Schiff lassen sich verschieben. Außerhalb der Baufläche losgelassen, sind sie entfernt.
+- **Spiegeln** setzt Seitenteile paarweise. **Modul** nimmt alles mit, was darüber hängt.
+- Rückgängig und Wiederholen, Entf löscht, Pfeiltasten schieben das gewählte Teil.
+- Leere Fläche ziehen: drehen und verschieben. Rad oder zwei Finger: Zoom.
+- Das Speicherformat ist unverändert: `[{ id, x, y }]` auf 7 × 16 Feldern. Entwürfe funktionieren in beiden Versionen gleich.
+- Bekannte Grenze: Landebeine erscheinen im Baukasten dort, wo das Teil im Raster liegt; im Flug stehen immer vier Beine unten am Schiff.
+
+## Leistung
+
+Gemessen auf einem Entwicklungsrechner: Die Simulation braucht rund 5 µs je Schritt und ist nicht der Engpass. Gespart wird beim Zeichnen:
+
+- Planeten: Das Netz (23 000 Punkte) wird nur neu berechnet, wenn sich die Kamera merklich bewegt hat (vorher jedes Bild, etwa 0,5 ms).
+- Schiff: ein zusammengefügtes Netz statt eines Netzes je Teil.
+- Bahnlinien: neu nur bei neuer Vorhersage.
+- Lageanzeige höchstens 30-mal, Textanzeigen 15-mal je Sekunde.
+- Bleibt das Spiel unter 40 Bildern je Sekunde, sinkt die Auflösung schrittweise.
+- Hinter dem offenen Baukasten wird der Flug nicht gezeichnet; der Baukasten zeichnet nur bei Änderungen.
+
+Auf echten Telefonen ist die Bildrate noch nicht gemessen.
+
+## Gemeinsame Funktionen (2D und 3D)
+
+Orbitalmechanik mit zwei Himmelskörpern, Stufen, Treibstoff, Atmosphäre und Fallschirm, Manöverknoten, Zeitraffer, Station und Andocken, geparkte Schiffe und Flotte, Strom und Funk, Missionen, Spielstände und Dateiexport, Tastenbelegung, Gamepad, Ton, Offline-Betrieb. Die Liste mit Bedienung steht in der [README](../README.md).
+
+## Offen
+
+- Manöverknoten auf der 2D-Karte mit der Maus ziehen.
+- Geneigte Mondbahn in 3D.
+- Steuerdüsen verbrauchen keinen Treibstoff.

@@ -6,8 +6,10 @@ import { vec } from '../core/vec.js';
 import { normalize, quat, rotate } from '../core/quat.js';
 import { createScene } from './scene.js';
 import { createNavball } from './navball.js';
+import { createBuilder } from './builder.js';
 
 let scene, navball, inclination;
+let navAt = 0, inclinationText = '';
 
 startGame({
   prefix: '3d.',
@@ -15,6 +17,7 @@ startGame({
   attitude: spatial,
   modes: MODES,
   saveKey: 'KeyF',
+  createBuilder,
   init(sim, catalog) {
     scene = createScene(document.querySelector('#world'), sim.system, catalog);
     navball = createNavball(document.querySelector('#navball'));
@@ -59,9 +62,14 @@ startGame({
   },
   draw(sim, shown, path, extra) {
     scene.draw(sim, shown, path, extra);
+    // The instruments do not need the full frame rate.
+    const now = performance.now();
+    if (now - navAt < 33) return;
+    navAt = now;
     const s = sim.state;
     navball(sim);
     const orbit = s.status === 'flying' ? frame3(sim.system[s.body].mu, s.r, s.v) : null;
-    inclination.textContent = orbit && orbit.p > 1 ? `${(orbit.inclination * 180 / Math.PI).toFixed(1)}°` : '–';
+    const text = orbit && orbit.p > 1 ? `${(orbit.inclination * 180 / Math.PI).toFixed(1)}°` : '–';
+    if (text !== inclinationText) inclination.textContent = inclinationText = text;
   },
 }).catch(reportStartError);

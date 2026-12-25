@@ -70,3 +70,13 @@ Abweichungen vom Plan: Manöver werden mit Tasten statt Ziehgriffen eingestellt.
 | O, Rücktaste | Autosave laden, Neustart |
 
 Die 3D-Version hat dieselben Funktionen, Manöverknoten zusätzlich mit Normal-Anteil. Die Mondbahn ist noch nicht geneigt.
+
+Seit Dezember 2026 wird an der 3D-Version weitergebaut. Zusätzlich zur 2D-Version:
+
+- [x] Explosion mit Trümmern bei hartem Aufprall, auch beim Zusammenstoß mit Station oder Schiff
+- [x] Hitzeschild mit Verschleiß, ungeschützte Außenteile verglühen (die Regeln gelten auch in 2D)
+- [x] 3D-Baukasten: Teile ziehen, einrasten, einschieben, spiegeln, als Modul verschieben, rückgängig
+- [x] Neue Teilemodelle und Station
+- [x] Sparsameres Zeichnen
+
+Was davon wo steht und wie es nach 2D übernommen werden kann: [docs/features.md](docs/features.md).

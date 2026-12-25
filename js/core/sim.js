@@ -20,7 +20,12 @@ export const RCS = 2; // m/s²; thrusters do not use fuel
 export const FINE_RCS = 0.2; // close to the station
 export const CHUTE = { altitude: 5000, speed: 250, area: 5000, seconds: 5 };
 const BODY_DRAG = 3; // drag area of the bare ship, m²
-const HEAT = { gain: 1 / 6e7, seconds: 4, bare: 1, shielded: 5 };
+// Heat is a single number: 1 destroys a bare ship, the shield raises that to 5.
+// Above `ablate` the shield burns away; above `fragile` exposed outer parts are lost.
+export const HEAT = { gain: 1 / 6e7, seconds: 4, bare: 1, shielded: 5, ablate: 1, wear: 0.012, fragile: 0.7 };
+const FRAGILE = ['solar', 'antenna', 'dish'];
+// Meeting something faster than this destroys the ship.
+export const CRASH = { distance: 4, speed: 4 };
 export const SAVE_VERSION = 1;
 
 export function createSim(bodies, catalog, attitude = planar) {
@@ -46,6 +51,8 @@ export function createSim(bodies, catalog, attitude = planar) {
     inAir: false,
     chute: 0, // 0 packed, up to 1 fully open
     heat: 0,
+    ablator: 1, // share of the heat shield left
+    impact: null, // { speed, cause } once the ship is destroyed
     peak: 0, // highest point of this flight
     visitedMoon: false,
     stationFuel: 6000,
@@ -206,6 +213,7 @@ function contact(sim) {
   s.chute = 0;
   s.heat = 0;
   s.inAir = false;
+  if (!result.safe) s.impact = { speed: Math.hypot(result.vertical, result.sideways), cause: 'impact' };
   if (result.safe) {
     s.status = 'landed';
     sim.attitude.settle(s);
@@ -285,24 +293,59 @@ function integrate(sim, dt) {
   heat(sim, density, dt);
 }
 
+function destroy(sim, message, speed, cause) {
+  const s = sim.state;
+  s.status = 'crashed';
+  s.throttle = 0;
+  s.warpIndex = 0;
+  s.rcs = vec();
+  s.node = null;
+  s.orbit = null;
+  s.impact = { speed, cause };
+  s.message = message;
+}
+
 function heat(sim, density, dt) {
   const s = sim.state;
   const load = density * len(s.v) ** 3 * HEAT.gain;
   s.heat += (load - s.heat) * Math.min(1, dt / HEAT.seconds);
-  if (s.heat > heatLimit(sim)) {
-    s.status = 'crashed';
-    s.throttle = 0;
-    s.message = 'Beim Wiedereintritt verglüht';
+  const cover = shieldCover(sim);
+  if (cover > 0 && s.heat > HEAT.ablate) {
+    s.ablator = Math.max(0, s.ablator - (s.heat - HEAT.ablate) * HEAT.wear * cover * dt);
   }
+  if (s.heat > HEAT.fragile && cover < 0.5) burnOff(sim);
+  if (s.heat > heatLimit(sim)) destroy(sim, 'Beim Wiedereintritt verglüht', len(s.v), 'heat');
 }
 
-// The shield sits under the capsule: it works once the lower stages are gone and it leads the way.
-export function heatLimit(sim) {
+// Solar cells and aerials in the airstream do not last.
+function burnOff(sim) {
   const s = sim.state;
-  const covered = s.stages[0].parts.includes('shield') && len(s.v) > 1 &&
-    dot(sim.attitude.forward(s), unit(s.v)) < -0.7;
-  return covered ? HEAT.shielded : HEAT.bare;
+  const lost = [];
+  for (const stage of s.stages) {
+    if (!stage.parts.some((id) => FRAGILE.includes(id))) continue;
+    for (const id of stage.parts) {
+      if (!FRAGILE.includes(id)) continue;
+      lost.push(sim.parts[id].name);
+      stage.dry -= sim.parts[id].dry;
+    }
+    stage.parts = stage.parts.filter((id) => !FRAGILE.includes(id));
+    if (stage.cells) stage.cells = stage.cells.filter((c) => !FRAGILE.includes(c.id));
+  }
+  if (!lost.length) return;
+  s.charge = Math.min(s.charge, equipment(sim.parts, s.stages).battery);
+  s.message = `Verglüht: ${[...new Set(lost)].join(', ')}`;
 }
+
+// How well the shield protects, 0 to 1. It sits under the capsule: it works once the
+// lower stages are gone and it leads the way.
+export function shieldCover(sim) {
+  const s = sim.state;
+  if (!(s.ablator > 0) || !s.stages[0].parts.includes('shield') || len(s.v) <= 1) return 0;
+  const lead = -dot(sim.attitude.forward(s), unit(s.v)); // 1: exactly tail first
+  return Math.min(1, Math.max(0, (lead - 0.5) / 0.35));
+}
+
+export const heatLimit = (sim) => HEAT.bare + (HEAT.shielded - HEAT.bare) * shieldCover(sim);
 
 function changeZone(sim) {
   const s = sim.state;
@@ -332,6 +375,8 @@ function coast(sim, dt) {
   const s = sim.state;
   s.orbit ??= { body: s.body, t: s.time, r: s.r, v: s.v };
   const end = s.time + dt;
+  // Out of the air the hull cools down again.
+  s.heat *= Math.exp(-dt / HEAT.seconds);
   const body = sim.system[s.body];
   const floor = body.atmosphere ? body.radius + body.atmosphere.top : undefined;
   const event = findEvent(sim.system, s.orbit, s.time, end, 20000, floor);
@@ -401,6 +446,11 @@ function advance(sim) {
   if (s.status !== 'flying') return;
   if (s.body === 'home') s.peak = Math.max(s.peak, len(s.r) - sim.system.home.radius);
   else s.visitedMoon = true;
+  const near = target(sim.system, s);
+  if (near && near.craft?.status !== 'landed' && near.distance < CRASH.distance && near.speed > CRASH.speed) {
+    destroy(sim, `Kollision mit ${near.name}: ${near.speed.toFixed(1)} m/s`, near.speed, 'impact');
+    return;
+  }
   if (canDock(sim.system, s, sim.attitude.forward(s))) {
     const met = target(sim.system, s);
     s.dockedTo = met.id;

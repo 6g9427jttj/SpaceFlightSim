@@ -3,7 +3,7 @@ import { nodeVector, adjustNode, nodeToApsis, addNode } from '../core/node.js';
 import { target, targetIds, closestApproach, hasPart, DOCK } from '../core/station.js';
 import { parkProblem } from '../core/fleet.js';
 import { link, powered } from '../core/power.js';
-import { heatLimit, CHUTE } from '../core/sim.js';
+import { heatLimit, shieldCover, CHUTE } from '../core/sim.js';
 import { period } from '../core/orbit.js';
 import { len, dot, sub, unit } from '../core/vec.js';
 import { distance } from '../ui/hud.js';
@@ -146,7 +146,14 @@ export function createPanels({ sim, missions, done, threeD, basis }) {
     }
 
     const notes = [];
-    if (s.heat > 0.2) notes.push(`Hitze ${Math.round((100 * s.heat) / heatLimit(sim()))} %`);
+    if (s.heat > 0.2) {
+      const share = s.heat / heatLimit(sim());
+      notes.push(`Hitze ${Math.round(100 * share)} %${share > 0.7 ? ' – Gefahr!' : ''}`);
+      if (hasPart(s, 'shield')) {
+        notes.push(shieldCover(sim()) >= 0.5 ? `Hitzeschild ${Math.round(100 * s.ablator)} %`
+          : 'Schild wirkt nicht: retrograd fliegen, Unterstufen abwerfen');
+      }
+    }
     if (s.chute > 0) notes.push('Fallschirm offen');
     if (!powered(s)) notes.push('Batterie leer: keine Steuerung');
     if (s.node && !link(sim())) notes.push('Keine Funkverbindung');
@@ -157,6 +164,7 @@ export function createPanels({ sim, missions, done, threeD, basis }) {
     }
     extra.hidden = !notes.length;
     setText(extra, notes.join(' · '));
+    extra.classList.toggle('danger', s.heat > 0.7 * heatLimit(sim()));
   }
 
   function newNode() {

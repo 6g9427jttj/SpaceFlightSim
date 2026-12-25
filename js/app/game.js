@@ -57,7 +57,7 @@ export async function startGame(view) {
 
   const loopClock = createClock();
   let path = [], preview = null;
-  let predictedAt = 0, savedAt = performance.now(), checkedAt = 0, last = performance.now();
+  let predictedAt = 0, hudAt = 0, savedAt = performance.now(), checkedAt = 0, last = performance.now();
   let previous = snapshot();
   let message = '';
 
@@ -136,7 +136,7 @@ export async function startGame(view) {
   }, bindings.translate);
   const pad = createGamepad(keys, view.gamepad);
 
-  const builder = createBuilder(catalog, {
+  const builder = (view.createBuilder ?? createBuilder)(catalog, {
     design: () => design,
     launch(parts) {
       design = parts;
@@ -295,8 +295,13 @@ export async function startGame(view) {
     }
     // The prediction is refreshed 10 times a second; the first leg must start at the ship now.
     if (path[0]?.orbit.body === s.body && shown.body === s.body) path[0].state = { r: shown.r, v: s.v };
-    view.draw(sim, shown, path, { preview, others: others(shown) });
-    hud(sim);
+    // Behind the 3D builder there is no need to draw the flight.
+    if (!builder.isOpen) view.draw(sim, shown, path, { preview, others: others(shown) });
+    // Text read-outs 15 times a second are plenty.
+    if (now - hudAt > 66 || s.status !== before) {
+      hudAt = now;
+      hud(sim);
+    }
     requestAnimationFrame(frame);
   }
 

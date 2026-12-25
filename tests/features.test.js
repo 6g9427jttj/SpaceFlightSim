@@ -87,7 +87,7 @@ function enter(periapsis, { shield = true, chute = true } = {}) {
 
 test('step 10: a shallow entry survives and lands on the parachute', () => {
   const { sim, peak } = enter(30000);
-  console.log('  shallow peak heat', peak.toFixed(2), sim.state.message);
+  console.log('  shallow peak heat', peak.toFixed(2), 'shield left', sim.state.ablator.toFixed(2), sim.state.message);
   assert.equal(sim.state.status, 'landed', sim.state.message);
 });
 
