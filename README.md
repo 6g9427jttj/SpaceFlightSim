@@ -39,7 +39,7 @@ Beide Versionen zeigen auf Touch-Geräten Bildschirmtasten: Flugsteuerung unten,
 - [x] Acht Missionen mit Hinweisen
 - [x] Atmosphäre, Wiedereintrittshitze, Fallschirm (`P`)
 - [x] Station in 150 km: Rendezvous, Docking, Tanken (`G`), Abdocken (`U`)
-- [x] Raketenbau mit zehn Teilen, Delta-v und Schub/Gewicht je Stufe
+- [x] Raketenbau auf einem Raster (7 × 16): Teile neben- und übereinander, mehrere Triebwerke je Stufe, eine Reihe mit Stufentrenner beendet eine Stufe, Delta-v und Schub/Gewicht je Stufe
 - [x] Ton, Gamepad, Tastenbelegung (unter „Optionen“)
 
 Abweichungen vom Plan: Manöver werden mit Tasten statt Ziehgriffen eingestellt. Steuerdüsen verbrauchen keinen Treibstoff und werden unter 200 m zur Station feiner. 2.0-Funktionen (prozedurale Welten, Handel, Kampf, Geisterflüge, Mehrspieler) fehlen.

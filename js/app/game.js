@@ -6,7 +6,7 @@ import { createSim, tick, stage, cycleAssist, assistModes, effectiveWarp, limitW
   openChute, undock, transferFuel, WARPS } from '../core/sim.js';
 import { nodePreview } from '../core/node.js';
 import { target, stationState } from '../core/station.js';
-import { designCatalog, checkDesign, STARTER } from '../core/design.js';
+import { designCatalog, checkDesign, STARTER, toCells } from '../core/design.js';
 import { completed } from '../core/missions.js';
 import { add, sub, scale } from '../core/vec.js';
 import { createKeyboard } from '../input/keyboard.js';
@@ -35,7 +35,7 @@ export async function startGame(view) {
   const designKey = `spaceflightsim.${prefix}design`;
   let done = read(doneKey, []);
   let design = read(designKey, STARTER);
-  if (!Array.isArray(design) || checkDesign(catalog, design).length) design = [...STARTER];
+  design = checkDesign(catalog, design).length ? STARTER : toCells(catalog, design);
 
   const fresh = () => createSim(bodies, designCatalog(catalog, design), view.attitude);
   let sim = fresh();

@@ -5,7 +5,8 @@ import { createSim, tick, stage, openChute, undock, transferFuel, planar } from 
 import { spatial } from '../js/core/attitude3d.js';
 import { addNode, adjustNode, nodeToApsis, nodeVector, nodePreview } from '../js/core/node.js';
 import { stationState, target } from '../js/core/station.js';
-import { checkDesign, toStages, designStats, designCatalog, STARTER } from '../js/core/design.js';
+import { checkDesign, toStages, toCells, layout, designStats, designCatalog, STARTER } from '../js/core/design.js';
+import { createStages } from '../js/core/vessel.js';
 import { completed } from '../js/core/missions.js';
 import { frame3 } from '../js/core/orbit3.js';
 import { vec, len, sub, scale, unit, polar, angleOf } from '../js/core/vec.js';
@@ -103,7 +104,7 @@ test('step 10: without the shield facing forward the same shallow entry burns up
   assert.equal(enter(30000, { shield: false }).sim.state.message, 'Beim Wiedereintritt verglüht');
 });
 
-const withPort = () => designCatalog(catalog, ['port', ...STARTER]);
+const withPort = () => designCatalog(catalog, [...STARTER, { id: 'port', x: 3, y: 14 }]);
 
 test('step 11: docking, fuel transfer and undocking', () => {
   for (const attitude of [planar, spatial]) {
@@ -137,7 +138,7 @@ test('step 11: docking, fuel transfer and undocking', () => {
 
 test('step 12: designs split into stages and are checked', () => {
   assert.deepEqual(checkDesign(catalog, STARTER), []);
-  assert.equal(toStages(STARTER).length, 2);
+  assert.equal(toStages(catalog, STARTER).length, 2);
   assert.ok(checkDesign(catalog, ['tankSmall']).length > 0);
   assert.ok(checkDesign(catalog, ['pod', 'tankSmall']).length > 0);
   const [lower, upper] = designStats(catalog, STARTER);
@@ -145,6 +146,35 @@ test('step 12: designs split into stages and are checked', () => {
   const three = ['pod', 'tankSmall', 'vacuum', 'decoupler', 'tankLarge', 'vacuum', 'decoupler', 'tankLarge', 'tankLarge', 'booster'];
   assert.deepEqual(checkDesign(catalog, three), []);
   assert.equal(designStats(catalog, three).length, 3);
+});
+
+test('grid: stages, several engines and building rules', () => {
+  const at = (id, x, y) => ({ id, x, y });
+  // Two boosters side by side under two tanks.
+  const wide = [at('booster', 3, 0), at('booster', 4, 0), at('tankSmall', 3, 1), at('tankSmall', 4, 1), at('pod', 3, 2)];
+  assert.deepEqual(checkDesign(catalog, wide), []);
+  const [stage1] = createStages(designCatalog(catalog, wide));
+  assert.equal(stage1.thrust, 900000);
+  assert.ok(Math.abs(stage1.isp - 290) < 1e-9);
+  const xs = layout(catalog, [stage1]).map((p) => p.x);
+  assert.deepEqual([...new Set(xs)].sort((a, b) => a - b), [0, 3.2]);
+
+  const bad = (cells, word) => assert.ok(checkDesign(catalog, cells).some((p) => p.includes(word)), word);
+  bad([at('pod', 3, 2), at('tankSmall', 3, 1), at('booster', 3, 0), at('tankSmall', 6, 1)], 'verbunden');
+  bad([at('pod', 3, 1), at('tankSmall', 3, 1), at('booster', 3, 0)], 'überlappen');
+  bad([at('pod', 3, 16)], 'Raster');
+  bad([at('pod', 3, 2), at('booster', 3, 1), at('tankSmall', 3, 0)], 'frei');
+  bad([at('pod', 3, 3), at('tankLarge', 3, 1), at('booster', 3, 0), at('decoupler', 4, 1)], 'Trennebene');
+});
+
+test('grid: older list designs and saves keep their shape', () => {
+  const list = ['chute', 'pod', 'tankSmall', 'legs', 'vacuum'];
+  assert.deepEqual(checkDesign(catalog, list), []);
+  assert.equal(toCells(catalog, list).find((c) => c.id === 'pod').x, 3);
+  const stages = createStages(designCatalog(catalog, STARTER));
+  const height = (s) => Math.max(...layout(catalog, s).map((p) => p.y + p.h));
+  const saved = stages.map(({ cells, ...s }) => s);
+  assert.ok(Math.abs(height(stages) - height(saved)) < 1e-9);
 });
 
 test('step 9: missions complete once', () => {

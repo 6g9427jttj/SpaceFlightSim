@@ -41,6 +41,10 @@ dialog h2, dialog h3, dialog p { margin-bottom: 0.5rem; }
 .stack li { display: flex; gap: 4px; align-items: center; padding: 2px 0; }
 .stack li span { flex: 1; }
 .problem { color: #ff8a7e; }
+.palette button[aria-pressed="true"] { outline: 2px solid #ffd166; }
+.grid { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 46px)); grid-auto-rows: 28px;
+  gap: 2px; justify-content: center; margin-bottom: 0.6rem; }
+.grid button { padding: 0; min-width: 0; min-height: 0; height: auto; border-radius: 4px; overflow: hidden; font-size: 10px; line-height: 1.1; }
 
 /* On-screen controls: only for touch screens and narrow windows. */
 .touch { display: none; }

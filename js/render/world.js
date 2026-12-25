@@ -2,7 +2,7 @@
 import { vec, add, sub, len, polar, angleOf, wrapAngle } from '../core/vec.js';
 import { bodyState } from '../core/bodies.js';
 import { elements } from '../core/orbit.js';
-import { visualStack } from '../core/design.js';
+import { layout, layoutHeight, CELL_WIDTH } from '../core/design.js';
 
 export const MIN_MPP = 0.05;
 export const MAX_MPP = 50000;
@@ -152,49 +152,48 @@ export function createRenderer(canvas, catalog) {
     if (leg.event?.type === 'zone') marker(add(centre, leg.event.state.r), 'Begegnung', '#ffd166');
   }
 
-  // The stack in metres; the ship's position is its bottom.
-  function drawStack(ship) {
-    let base = 0;
-    let legs = false;
-    for (const id of visualStack(ship.stages)) {
-      const h = catalog.parts[id].h;
-      const box = (width, color) => { ctx.fillStyle = color; ctx.fillRect(-width / 2, -base - h, width, h - 0.08); };
+  // The ship in metres; its position is the bottom of the capsule's column.
+  function drawParts(parts) {
+    let legs = 0; // widest reach of the lowest parts, for the landing legs
+    for (const { id, x, y: base, h } of parts) {
+      const box = (width, color) => { ctx.fillStyle = color; ctx.fillRect(x - width / 2, -base - h, width, h - 0.08); };
       const trapezoid = (bottom, top, color) => {
         ctx.fillStyle = color;
         ctx.beginPath();
-        ctx.moveTo(-bottom / 2, -base);
-        ctx.lineTo(-top / 2, -base - h);
-        ctx.lineTo(top / 2, -base - h);
-        ctx.lineTo(bottom / 2, -base);
+        ctx.moveTo(x - bottom / 2, -base);
+        ctx.lineTo(x - top / 2, -base - h);
+        ctx.lineTo(x + top / 2, -base - h);
+        ctx.lineTo(x + bottom / 2, -base);
         ctx.fill();
       };
-      if (id === 'legs') legs = true;
+      if (id === 'legs') legs = 1;
       else if (id === 'booster') trapezoid(2.4, 1.2, '#596070');
       else if (id === 'vacuum') trapezoid(1.8, 0.8, '#596070');
-      else if (id === 'pod') trapezoid(3.2, 1.6, '#ff9f43');
+      else if (id === 'pod') trapezoid(CELL_WIDTH, 1.6, '#ff9f43');
       else if (id === 'chute') trapezoid(1.6, 0.4, '#d9534f');
       else if (id === 'shield') box(3.4, '#8a5a2b');
       else if (id === 'decoupler') box(3.3, '#333a48');
       else if (id === 'port') box(1.4, '#8fd3ff');
-      else box(3.2, id === 'tankLarge' ? '#c4ccda' : '#e8ecf4');
-      base += h;
+      else box(CELL_WIDTH, id === 'tankLarge' ? '#c4ccda' : '#e8ecf4');
     }
     if (legs) {
+      const low = parts.filter((p) => p.y < 0.1 && p.id !== 'legs');
+      const left = Math.min(0, ...low.map((p) => p.x)), right = Math.max(0, ...low.map((p) => p.x));
       ctx.strokeStyle = '#9aa3b5';
       ctx.lineWidth = 0.25;
       ctx.beginPath();
-      for (const side of [-1, 1]) {
-        ctx.moveTo(side * 1.5, -2);
-        ctx.lineTo(side * 2.6, 0);
+      for (const [side, x] of [[-1, left], [1, right]]) {
+        ctx.moveTo(x + side * 1.5, -2);
+        ctx.lineTo(x + side * 2.6, 0);
       }
       ctx.stroke();
     }
-    return base;
   }
 
   function drawShip(ship, position, heat) {
     const p = screen(position);
-    const meters = ship.stages.reduce((sum, s) => sum + s.parts.reduce((h, id) => h + catalog.parts[id].h, 0), 0);
+    const parts = layout(catalog, ship.stages);
+    const meters = layoutHeight(parts);
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(Math.PI / 2 - (ship.angle + view.turn));
@@ -216,7 +215,8 @@ export function createRenderer(canvas, catalog) {
       ctx.fill();
     } else {
       ctx.scale(scale, scale);
-      const top = drawStack(ship);
+      drawParts(parts);
+      const top = meters;
       if (ship.chute > 0) {
         const size = 2 + 7 * ship.chute;
         ctx.strokeStyle = '#e8ecf4';

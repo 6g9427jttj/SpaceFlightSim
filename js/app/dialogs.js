@@ -1,5 +1,5 @@
 // Ship builder and options.
-import { checkDesign, designStats, STARTER } from '../core/design.js';
+import { checkDesign, designStats, toCells, rowsOf, GRID, STARTER } from '../core/design.js';
 
 const element = (tag, props = {}, ...children) => {
   const node = Object.assign(document.createElement(tag), props);
@@ -8,45 +8,102 @@ const element = (tag, props = {}, ...children) => {
 };
 const button = (label, onclick, props = {}) => element('button', { type: 'button', textContent: label, onclick, ...props });
 
+// Short labels and colours of the parts in the grid.
+const TILES = {
+  pod: ['Kapsel', '#ff9f43'], tankSmall: ['Tank', '#e8ecf4'], tankLarge: ['Groß-tank', '#c4ccda'],
+  booster: ['Boost', '#596070'], vacuum: ['Vak', '#7a8296'], decoupler: ['Trenn', '#333a48'],
+  legs: ['Beine', '#9aa3b5'], chute: ['Schirm', '#d9534f'], shield: ['Schild', '#8a5a2b'], port: ['Port', '#8fd3ff'],
+};
+const DARK = new Set(['booster', 'vacuum', 'decoupler', 'chute', 'shield']);
+
 export function createBuilder(catalog, { design, launch }) {
   const dialog = element('dialog', { className: 'sheetbox' });
   document.body.append(dialog);
-  let parts = [];
+  let cells = [], selected = 'tankSmall', note = '';
+
+  const at = (x, y) => cells.find((c) => c.x === x && y >= c.y && y < c.y + rowsOf(catalog, c.id));
+  const label = (id) => TILES[id]?.[0] ?? catalog.parts[id].name;
+
+  function tap(x, y) {
+    note = '';
+    const hit = at(x, y);
+    if (hit) cells = cells.filter((c) => c !== hit);
+    else {
+      const rows = rowsOf(catalog, selected);
+      const fits = y + rows <= GRID.height && Array.from({ length: rows }, (_, i) => at(x, y + i)).every((c) => !c);
+      if (fits) cells = [...cells, { id: selected, x, y }];
+      else note = 'Dafür ist hier kein Platz';
+    }
+    render();
+  }
+
+  function shift(dx, dy) {
+    const inside = cells.every((c) => c.x + dx >= 0 && c.x + dx < GRID.width &&
+      c.y + dy >= 0 && c.y + dy + rowsOf(catalog, c.id) <= GRID.height);
+    if (inside) cells = cells.map((c) => ({ ...c, x: c.x + dx, y: c.y + dy }));
+    render();
+  }
+
+  function grid() {
+    const box = element('div', { className: 'grid' });
+    box.style.setProperty('--columns', GRID.width);
+    for (let y = GRID.height - 1; y >= 0; y--) {
+      for (let x = 0; x < GRID.width; x++) {
+        const part = at(x, y);
+        // A tall part is one button spanning its rows, created at its top.
+        if (part && y !== part.y + rowsOf(catalog, part.id) - 1) continue;
+        const cell = button(part ? label(part.id) : '', () => tap(x, y), {
+          ariaLabel: `${part ? catalog.parts[part.id].name : 'frei'}, Spalte ${x + 1}, Reihe ${y + 1}`,
+        });
+        cell.dataset.at = `${x},${y}`;
+        cell.style.gridColumn = x + 1;
+        cell.style.gridRow = `${GRID.height - y} / span ${part ? rowsOf(catalog, part.id) : 1}`;
+        if (part) {
+          cell.style.background = TILES[part.id]?.[1] ?? '#667';
+          cell.style.color = DARK.has(part.id) ? '#fff' : '#0c1224';
+        }
+        box.append(cell);
+      }
+    }
+    return box;
+  }
 
   function render() {
-    const problems = checkDesign(catalog, parts);
-    const list = element('ol', { className: 'stack' }, ...parts.map((id, i) => element('li', {},
-      element('span', { textContent: catalog.parts[id].name }),
-      button('↑', () => move(i, -1), { disabled: i === 0, ariaLabel: 'Nach oben' }),
-      button('↓', () => move(i, 1), { disabled: i === parts.length - 1, ariaLabel: 'Nach unten' }),
-      button('✕', () => { parts.splice(i, 1); render(); }, { ariaLabel: 'Entfernen' }),
-    )));
+    const scroll = dialog.scrollTop;
+    const problems = checkDesign(catalog, cells);
     const info = problems.length
       ? problems.map((p) => element('p', { className: 'problem', textContent: p }))
-      : designStats(catalog, parts).map((s, i) => element('p', {
+      : designStats(catalog, cells).map((s, i) => element('p', {
         textContent: `Stufe ${i + 1}: ${Math.round(s.deltaV)} m/s · Schub/Gewicht ${s.twr.toFixed(2)}` }));
     dialog.replaceChildren(
       element('h2', { textContent: 'Raketenbau' }),
-      element('p', { textContent: 'Von oben nach unten. Ein Stufentrenner beginnt die darunterliegende Stufe.' }),
-      element('div', { className: 'palette' }, ...Object.entries(catalog.parts).map(([id, p]) =>
-        button(`+ ${p.name}`, () => { parts.push(id); render(); }))),
-      list,
+      element('p', { textContent: 'Teil wählen, dann ins Raster tippen. Ein belegtes Feld antippen entfernt das Teil. Ein Trennerring beendet eine Stufe.' }),
+      element('div', { className: 'palette' }, ...Object.entries(catalog.parts).map(([id, p]) => {
+        const pick = button(p.name, () => { selected = id; render(); });
+        pick.setAttribute('aria-pressed', id === selected);
+        return pick;
+      })),
+      grid(),
+      element('p', { className: 'problem', textContent: note }),
       ...info,
       element('div', { className: 'row' },
-        button('Neuer Flug mit diesem Schiff', () => { dialog.close(); launch([...parts]); }, { disabled: problems.length > 0 }),
-        button('Standardrakete', () => { parts = [...STARTER]; render(); }),
-        button('Leeren', () => { parts = []; render(); }),
+        button('◀', () => shift(-1, 0), { ariaLabel: 'Nach links schieben' }),
+        button('▲', () => shift(0, 1), { ariaLabel: 'Nach oben schieben' }),
+        button('▼', () => shift(0, -1), { ariaLabel: 'Nach unten schieben' }),
+        button('▶', () => shift(1, 0), { ariaLabel: 'Nach rechts schieben' }),
+        button('Standardrakete', () => { cells = [...STARTER]; render(); }),
+        button('Leeren', () => { cells = []; render(); })),
+      element('div', { className: 'row' },
+        button('Neuer Flug mit diesem Schiff', () => { dialog.close(); launch([...cells]); }, { disabled: problems.length > 0 }),
         button('Schließen', () => dialog.close())),
     );
-  }
-  function move(i, by) {
-    [parts[i], parts[i + by]] = [parts[i + by], parts[i]];
-    render();
+    dialog.scrollTop = scroll;
   }
 
   return {
     open() {
-      parts = [...design()];
+      cells = toCells(catalog, design());
+      note = '';
       render();
       dialog.showModal();
     },

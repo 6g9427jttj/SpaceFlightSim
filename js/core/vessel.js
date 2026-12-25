@@ -1,14 +1,18 @@
 export const G0 = 9.81;
 
 export function createStages(catalog) {
-  return catalog.starterRocket.map((ids) => {
-    const s = { parts: [...ids], dry: 0, fuel: 0, capacity: 0, thrust: 0, isp: 0 };
+  return catalog.starterRocket.map((entries) => {
+    const ids = entries.map((e) => e.id ?? e);
+    const s = { parts: ids, dry: 0, fuel: 0, capacity: 0, thrust: 0, isp: 0 };
+    if (entries[0]?.id) s.cells = entries.map((c) => ({ ...c }));
+    let flow = 0; // thrust / isp, summed over all engines
     for (const id of ids) {
       const p = catalog.parts[id];
       s.dry += p.dry;
       s.capacity += p.fuel ?? 0;
-      if (p.thrust) { s.thrust = p.thrust; s.isp = p.isp; }
+      if (p.thrust) { s.thrust += p.thrust; flow += p.thrust / p.isp; }
     }
+    s.isp = flow ? s.thrust / flow : 0;
     s.fuel = s.capacity;
     return s;
   });

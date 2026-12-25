@@ -2,7 +2,7 @@
   "parts": {
     "pod": {"name": "Kommandokapsel", "dry": 800, "h": 2},
     "tankSmall": {"name": "Kleiner Tank", "dry": 250, "fuel": 2000, "h": 1.6},
-    "tankLarge": {"name": "Großer Tank", "dry": 1000, "fuel": 8000, "h": 3},
+    "tankLarge": {"name": "Großer Tank", "dry": 1000, "fuel": 8000, "h": 3, "rows": 2},
     "booster": {"name": "Booster-Triebwerk", "dry": 2000, "thrust": 450000, "isp": 290, "h": 1.4},
     "vacuum": {"name": "Vakuum-Triebwerk", "dry": 500, "thrust": 60000, "isp": 345, "h": 1},
     "decoupler": {"name": "Stufentrenner", "dry": 50, "h": 0.3},
