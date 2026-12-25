@@ -8,6 +8,7 @@ import { STEP } from './loop.js';
 import { nodeVector, trackBurn } from './node.js';
 import { target, targetState, canDock, hasPart, STATION } from './station.js';
 import { undockShip, transferFuel } from './fleet.js';
+import { equipment, updatePower, powered as hasPower, USE } from './power.js';
 
 export const WARPS = [1, 5, 10, 50, 100, 1000, 10000, 100000];
 export const POWERED_WARP = 4;
@@ -48,6 +49,7 @@ export function createSim(bodies, catalog, attitude = planar) {
     peak: 0, // highest point of this flight
     visitedMoon: false,
     stationFuel: 6000,
+    charge: 0,
     fleet: [], // craft left behind: { id, name, body, t, r, v, status, stages }
     craftCount: 0,
     name: null,
@@ -56,7 +58,8 @@ export function createSim(bodies, catalog, attitude = planar) {
     dockedTo: null,
   };
   attitude.init?.(state);
-  return { system, state, attitude };
+  state.charge = equipment(catalog.parts, state.stages).battery;
+  return { system, state, attitude, parts: catalog.parts };
 }
 
 export const thrusting = (s) => (s.throttle > 0 && s.stages[0].fuel > 0) ||
@@ -147,8 +150,13 @@ function steer(sim, input) {
   if (s.status === 'crashed') return;
   s.throttle = Math.min(1, Math.max(0, s.throttle + (input.throttle ?? 0) * THROTTLE_RATE * STEP));
   if (s.status === 'landed') sim.attitude.settle(s);
-  else if (s.status === 'docked') return;
-  else {
+  else if (s.status === 'docked') return 0;
+  else if (!hasPower(s)) {
+    // A flat battery: no steering, no thrusters. The main engine still answers.
+    s.rcs = vec();
+    s.fine = false;
+    if (s.chute > 0.2) sim.attitude.upright(s, 0.8 * STEP);
+  } else {
     const near = target(sim.system, s);
     s.fine = Boolean(near && near.distance < 200);
     if (s.assist === 'node') s.aim = nodeVector(sim.system, s);
@@ -158,10 +166,18 @@ function steer(sim, input) {
       s.assist = 'hold';
       s.hold = s.q ? { ...s.q } : s.angle;
     }
+    const before = { q: s.q, angle: s.angle };
     sim.attitude.steer(s, input);
+    const turned = before.q
+      ? 2 * Math.acos(Math.min(1, Math.abs(before.q.x * s.q.x + before.q.y * s.q.y + before.q.z * s.q.z + before.q.w * s.q.w)))
+      : Math.abs(wrapAngle(s.angle - before.angle));
+    // Tiny rounding differences cost nothing.
+    const used = (turned > 1e-6 ? turned * USE.turn : 0) + (s.rcs.x || s.rcs.y || s.rcs.z ? USE.rcs * STEP : 0);
     // The parachute pulls the ship upright.
     if (s.chute > 0.2) sim.attitude.upright(s, 0.8 * STEP);
+    return used;
   }
+  return 0;
 }
 
 export function touchdown(r, v, forward, maxTilt = LIMITS.tilt) {
@@ -342,8 +358,15 @@ function coast(sim, dt) {
 
 export function tick(sim, input = {}) {
   const s = sim.state;
-  steer(sim, input);
+  const spent = steer(sim, input) ?? 0;
   if (s.status === 'crashed') return;
+  const start = s.time;
+  advance(sim);
+  if (s.status !== 'crashed') updatePower(sim, s.time - start, spent);
+}
+
+function advance(sim) {
+  const s = sim.state;
 
   if (s.status === 'docked') {
     s.time += STEP * effectiveWarp(s);

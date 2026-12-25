@@ -168,6 +168,17 @@ export function createRenderer(canvas, catalog) {
         ctx.fill();
       };
       if (id === 'legs') legs = 1;
+      else if (id === 'battery') box(2.6, '#6bbf7a');
+      else if (id === 'solar') { ctx.fillStyle = '#2b5c9e'; ctx.fillRect(x - 1.5, -base - 1.4, 3, 1.2); }
+      else if (id === 'antenna' || id === 'dish') {
+        ctx.strokeStyle = '#c4ccda';
+        ctx.lineWidth = 0.15;
+        ctx.beginPath();
+        ctx.moveTo(x, -base);
+        ctx.lineTo(x, -base - 1.8);
+        if (id === 'dish') ctx.arc(x, -base - 2.4, 1.2, 0, Math.PI);
+        ctx.stroke();
+      }
       else if (id === 'booster') trapezoid(2.4, 1.2, '#596070');
       else if (id === 'vacuum') trapezoid(1.8, 0.8, '#596070');
       else if (id === 'pod') trapezoid(CELL_WIDTH, 1.6, '#ff9f43');

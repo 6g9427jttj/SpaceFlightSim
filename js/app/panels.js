@@ -2,6 +2,7 @@
 import { nodeVector, adjustNode, nodeToApsis, addNode } from '../core/node.js';
 import { target, targetIds, closestApproach, hasPart } from '../core/station.js';
 import { parkProblem } from '../core/fleet.js';
+import { link, powered } from '../core/power.js';
 import { heatLimit, CHUTE } from '../core/sim.js';
 import { period } from '../core/orbit.js';
 import { len, dot, sub } from '../core/vec.js';
@@ -12,6 +13,7 @@ const html = (markup) => {
   box.innerHTML = markup.trim();
   return box.content.firstElementChild;
 };
+const NO_LINK = 'Keine Funkverbindung: Manöver können nicht geplant werden';
 const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 
 export const isNarrow = () => window.matchMedia('(pointer: coarse), (max-width: 700px)').matches;
@@ -57,7 +59,10 @@ export function createPanels({ sim, missions, done, threeD, basis }) {
     const b = e.target.closest('button');
     if (!b) return;
     const { system, state } = sim();
-    if (b.dataset.adjust) {
+    // Planning needs the ground's computers; deleting always works.
+    if (!('delete' in b.dataset) && !link(sim())) {
+      state.message = NO_LINK;
+    } else if (b.dataset.adjust) {
       const [field, sign] = b.dataset.adjust.split(':');
       adjustNode(state, field, Number(sign) * step);
     } else if ('step' in b.dataset) {
@@ -137,6 +142,8 @@ export function createPanels({ sim, missions, done, threeD, basis }) {
     const notes = [];
     if (s.heat > 0.2) notes.push(`Hitze ${Math.round((100 * s.heat) / heatLimit(sim()))} %`);
     if (s.chute > 0) notes.push('Fallschirm offen');
+    if (!powered(s)) notes.push('Batterie leer: keine Steuerung');
+    if (s.node && !link(sim())) notes.push('Keine Funkverbindung');
     if (s.status === 'docked') {
       notes.push(near.craft
         ? `Angedockt an ${near.name} · Tank dort ${Math.round(near.craft.stages[0].fuel)} kg`
@@ -146,7 +153,12 @@ export function createPanels({ sim, missions, done, threeD, basis }) {
     setText(extra, notes.join(' · '));
   }
 
-  return { update, addNode: () => addNode(sim().system, sim().state), tools };
+  function newNode() {
+    if (link(sim())) addNode(sim().system, sim().state);
+    else sim().state.message = NO_LINK;
+  }
+
+  return { update, addNode: newNode, tools };
 }
 
 export function clock(seconds) {

@@ -112,7 +112,7 @@ export function designStats(catalog, design) {
   return stages.map((s, i) => ({ deltaV: dv[i] || 0, twr: s.thrust / (totalMass(stages.slice(i)) * 9.81) }));
 }
 
-const RANK = { booster: 0, vacuum: 0, tankSmall: 1, tankLarge: 1, legs: 2, shield: 3, pod: 4, chute: 5, port: 6, decoupler: 7 };
+const RANK = { booster: 0, vacuum: 0, tankSmall: 1, tankLarge: 1, legs: 2, shield: 3, pod: 4, chute: 5, port: 6, decoupler: 7, solar: 2, battery: 2, antenna: 2, dish: 2 };
 
 // Where to draw each part, in metres: x from the capsule's column, y from the bottom of the ship.
 export function layout(catalog, stages) {
@@ -131,7 +131,8 @@ export function layout(catalog, stages) {
   const axis = cells.find((c) => c.id === 'pod')?.x ?? CENTRE;
   return cells.map((c) => ({
     id: c.id,
-    x: (c.x - axis) * CELL_WIDTH,
+    // Side parts sit close against the hull.
+    x: (c.x - axis) * CELL_WIDTH * (catalog.parts[c.id].h ? 1 : 0.65),
     y: floor[c.y],
     h: floor[c.y + rowsOf(catalog, c.id)] - floor[c.y],
   }));

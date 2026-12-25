@@ -41,6 +41,8 @@ Beide Versionen zeigen auf Touch-Geräten Bildschirmtasten: Flugsteuerung unten,
 - [x] Atmosphäre, Wiedereintrittshitze, Fallschirm (`P`)
 - [x] Station in 150 km: Rendezvous, Docking, Tanken (`G`), Abdocken (`U`)
 - [x] Eigene Schiffe parken (`4`, stabile Umlaufbahn oder Boden), ein weiteres starten und daran andocken: beide brauchen einen Kopplungsstutzen, Treibstoff fließt in beide Richtungen (`G`, `6`), die Steuerung lässt sich wechseln (`5`)
+- [x] Strom: Batterie, Solarzellen, Schatten hinter Planet und Mond. Drehen, Lagehilfe und Steuerdüsen brauchen Ladung
+- [x] Funk: Antenne und Parabolantenne, sechs Bodenstationen, geparkte Schiffe als Relais, Sichtverbindung nötig. Ohne Funk keine Manöverplanung
 - [x] Raketenbau auf einem Raster (7 × 16): Teile neben- und übereinander, mehrere Triebwerke je Stufe, eine Reihe mit Stufentrenner beendet eine Stufe, Delta-v und Schub/Gewicht je Stufe
 - [x] Ton, Gamepad, Tastenbelegung (unter „Optionen“)
 

@@ -9,9 +9,11 @@ import { park, switchTo, world, parkProblem } from '../js/core/fleet.js';
 import { serialize, restore } from '../js/core/sim.js';
 import { checkDesign, toStages, toCells, layout, designStats, designCatalog, STARTER } from '../js/core/design.js';
 import { createStages } from '../js/core/vessel.js';
+import { SUN, updatePower, inSunlight, link } from '../js/core/power.js';
+import { bodyState } from '../js/core/bodies.js';
 import { completed } from '../js/core/missions.js';
 import { frame3 } from '../js/core/orbit3.js';
-import { vec, len, sub, scale, unit, polar, angleOf } from '../js/core/vec.js';
+import { vec, add, len, sub, scale, unit, polar, angleOf } from '../js/core/vec.js';
 
 const json = (f) => JSON.parse(readFileSync(new URL(`../data/${f}`, import.meta.url)));
 const bodies = json('bodies.json'), catalog = json('parts.json'), missions = json('missions.json');
@@ -277,4 +279,53 @@ test('craft: parked orbits keep running and unstable ones cannot be parked', () 
   assert.ok(Math.abs(len(later.r) - R - 100000) < 1);
   s.selected = null;
   assert.equal(cycleTarget(sim.system, s).id, 'station');
+});
+
+test('power: charges in sunlight, drains in shadow, steering needs charge', () => {
+  for (const attitude of [planar, spatial]) {
+    const sim = fresh(attitude);
+    const s = sim.state;
+    assert.equal(s.charge, 200);
+    inOrbit(sim, 100000);
+    s.charge = 50;
+    s.r = scale(SUN, R + 100000);
+    s.v = vec(-SUN.y * 2000, SUN.x * 2000);
+    assert.ok(inSunlight(sim));
+    updatePower(sim, 100);
+    assert.ok(Math.abs(s.charge - 53) < 1e-6);
+    s.r = scale(SUN, -(R + 100000));
+    assert.ok(!inSunlight(sim));
+    updatePower(sim, 100);
+    assert.ok(Math.abs(s.charge - 51) < 1e-6);
+    // Turning costs charge; an empty battery leaves the ship as it is.
+    const turn = attitude === planar ? { turn: 1 } : { pitch: 1 };
+    for (let i = 0; i < 120; i++) tick(sim, turn);
+    assert.ok(s.charge < 50 && s.charge > 48, `${s.charge}`);
+    s.charge = 0;
+    const nose = attitude.forward(s);
+    for (let i = 0; i < 60; i++) tick(sim, turn);
+    assert.ok(len(sub(attitude.forward(s), nose)) < 1e-9);
+  }
+});
+
+test('comms: ground coverage, range, line of sight and relays', () => {
+  const sim = fresh();
+  const s = sim.state;
+  assert.deepEqual(link(sim), []);
+  for (let a = 0; a < 6.3; a += 0.1) {
+    s.r = polar(a, R + 100000);
+    assert.ok(link(sim), `gap at ${a}`);
+  }
+  // Far behind the moon nothing gets through without help, and the small antenna is too weak anyway.
+  const moonAt = bodyState(sim.system, 'moon', 0).r;
+  const away = unit(moonAt);
+  Object.assign(s, { body: 'moon', r: scale(away, 260000) });
+  assert.equal(link(sim), null);
+  s.stages.at(-1).parts.push('dish');
+  assert.equal(link(sim), null);
+  // A relay with its own dish, off to the side of the moon.
+  const side = vec(-away.y, away.x);
+  s.fleet = [{ id: 'craft1', name: 'Relais', body: 'moon', status: 'landed', charge: 100,
+    r: add(scale(side, 1000000), scale(away, 200000)), v: vec(), t: 0, stages: [{ parts: ['pod', 'dish'] }] }];
+  assert.deepEqual(link(sim), ['Relais']);
 });

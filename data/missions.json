@@ -8,7 +8,7 @@
   { "id": "high", "name": "Höher hinaus", "goal": "Kreisbahn in 500 km (±5 km)", "type": "circular", "altitude": 500000, "tolerance": 5000,
     "hints": ["Knoten anlegen und mit Prograd die Apoapsis auf 500 km heben.", "Danach Knoten auf die Apoapsis setzen und kreisförmig machen. Lagehilfe 'Knoten' hält die Richtung."] },
   { "id": "flyby", "name": "Vorbeiflug", "goal": "Den Einflussbereich des Mondes erreichen", "type": "body", "body": "moon",
-    "hints": ["Knoten mit etwa 840 m/s prograd anlegen.", "Den Zeitpunkt verschieben, bis die Vorschau eine Begegnung zeigt."] },
+    "hints": ["Knoten mit etwa 840 m/s prograd anlegen.", "Den Zeitpunkt verschieben, bis die Vorschau eine Begegnung zeigt.", "Am Mond reicht die Kapselantenne nicht: eine Parabolantenne einbauen oder ohne Funk fliegen."] },
   { "id": "moon", "name": "Mondlandung", "goal": "Sicher auf dem Mond landen", "type": "landed", "body": "moon",
     "hints": ["An der Periapsis retrograd bremsen, bis eine niedrige Bahn entsteht.", "Zuletzt senkrecht sinken: unter 5 m/s, seitlich unter 2 m/s."] },
   { "id": "home", "name": "Wieder daheim", "goal": "Zur Heimat zurückkehren und landen", "type": "returned",

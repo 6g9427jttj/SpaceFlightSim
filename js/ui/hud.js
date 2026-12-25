@@ -3,6 +3,7 @@ import { frame3 } from '../core/orbit3.js';
 import { deltaV } from '../core/vessel.js';
 import { effectiveWarp } from '../core/sim.js';
 import { len, dot, cross3 } from '../core/vec.js';
+import { equipment, link, inSunlight } from '../core/power.js';
 
 const ASSIST = {
   off: 'aus', hold: 'Lage halten', prograde: 'prograd', retrograde: 'retrograd',
@@ -46,6 +47,10 @@ export function createHud(root) {
     set('stages', dv.map((v, i) => `${i + 1}: ${Math.round(v)}`).join(' · '));
     set('warp', `${effectiveWarp(s).toLocaleString('de-DE')}×`);
     set('assist', ASSIST[s.assist]);
+    const size = equipment(sim.parts, s.stages).battery;
+    set('power', `${Math.round((100 * s.charge) / size)} % ${inSunlight(sim) ? '☀' : 'Schatten'}`);
+    const via = link(sim);
+    set('link', via ? (via.length ? `über ${via.at(-1)}` : 'Bodenstation') : 'keine Verbindung');
     set('message', s.status === 'crashed' ? `${s.message}. ${root.dataset.crash ?? 'R: Neustart, L: Autosave laden'}` : s.message);
   };
 }

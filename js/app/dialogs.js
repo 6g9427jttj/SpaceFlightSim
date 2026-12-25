@@ -1,4 +1,5 @@
 // Ship builder and options.
+import { equipment } from '../core/power.js';
 import { checkDesign, designStats, toCells, rowsOf, GRID, STARTER } from '../core/design.js';
 
 const element = (tag, props = {}, ...children) => {
@@ -13,8 +14,11 @@ const TILES = {
   pod: ['Kapsel', '#ff9f43'], tankSmall: ['Tank', '#e8ecf4'], tankLarge: ['Groß-tank', '#c4ccda'],
   booster: ['Boost', '#596070'], vacuum: ['Vak', '#7a8296'], decoupler: ['Trenn', '#333a48'],
   legs: ['Beine', '#9aa3b5'], chute: ['Schirm', '#d9534f'], shield: ['Schild', '#8a5a2b'], port: ['Port', '#8fd3ff'],
+  solar: ['Solar', '#2b5c9e'], battery: ['Akku', '#6bbf7a'], antenna: ['Ant.', '#c4ccda'], dish: ['Schüssel', '#c4ccda'],
 };
-const DARK = new Set(['booster', 'vacuum', 'decoupler', 'chute', 'shield']);
+const DARK = new Set(['booster', 'vacuum', 'decoupler', 'chute', 'shield', 'solar']);
+
+const gearText = (g) => `Batterie ${g.battery} · Solar ${g.solar.toFixed(2)}/s · Funk ${Math.round(g.range / 1000).toLocaleString('de-DE')} km`;
 
 export function createBuilder(catalog, { design, launch }) {
   const dialog = element('dialog', { className: 'sheetbox' });
@@ -85,6 +89,7 @@ export function createBuilder(catalog, { design, launch }) {
       })),
       grid(),
       element('p', { className: 'problem', textContent: note }),
+      element('p', { textContent: gearText(equipment(catalog.parts, [{ parts: cells.map((c) => c.id) }])) }),
       ...info,
       element('div', { className: 'row' },
         button('◀', () => shift(-1, 0), { ariaLabel: 'Nach links schieben' }),

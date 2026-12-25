@@ -48,6 +48,19 @@ export function createShip(catalog) {
         // A window marks the pilot's side (+Z).
         add(new THREE.SphereGeometry(0.25, 12, 8), 0x2a4a7a, x, mid).position.z = 0.9;
       } else if (id === 'legs') legs = true;
+      else if (id === 'battery') add(cylinder(1.2, 1.2, h - 0.05), 0x6bbf7a, x, mid);
+      else if (id === 'solar') {
+        // A wing on the outer side, or one on each side when mounted on the axis.
+        for (const side of x ? [Math.sign(x)] : [-1, 1]) {
+          add(new THREE.BoxGeometry(2.6, 1.1, 0.12), 0x2b5c9e, x + side * (x ? 0.7 : 2.7), y + 0.6);
+        }
+      } else if (id === 'antenna') add(cylinder(0.05, 0.05, 2), 0xc4ccda, x, y + 1).position.z = 1.45;
+      else if (id === 'dish') {
+        const dish = add(new THREE.ConeGeometry(0.9, 0.5, 20, 1, true), 0xc4ccda, x, y + 0.8);
+        dish.position.z = 1.8;
+        dish.rotation.x = -Math.PI / 2;
+        dish.material.side = THREE.DoubleSide;
+      }
     }
     if (legs) {
       // Four struts around the lowest parts.

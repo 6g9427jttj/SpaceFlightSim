@@ -1,6 +1,7 @@
 // Leaving a craft behind, flying another one, and sharing supplies between them.
 import { vec, len, unit, scale, sub, polar, angleOf } from './vec.js';
 import { frame3 } from './orbit3.js';
+import { equipment } from './power.js';
 import { craftState, findCraft, target, targetState, STATION } from './station.js';
 
 export const MAX_FLEET = 8;
@@ -32,7 +33,7 @@ function asCraft(system, s) {
   return {
     id: `craft${s.name.replace(/\D/g, '')}`, name: s.name, body: s.body, t: s.time, r, v: s.v,
     status: s.status === 'landed' ? 'landed' : 'orbit',
-    stages: structuredClone(s.stages), peak: s.peak, visitedMoon: s.visitedMoon,
+    stages: structuredClone(s.stages), charge: s.charge, peak: s.peak, visitedMoon: s.visitedMoon,
   };
 }
 
@@ -66,7 +67,7 @@ export function switchTo(sim, id) {
   // Docked to it: only the seat changes.
   if (s.status === 'docked' && s.dockedTo === id) {
     if (!s.name) s.name = `Schiff ${++s.craftCount}`;
-    swap(s, craft, ['stages', 'name']);
+    swap(s, craft, ['stages', 'name', 'charge']);
     s.message = `Steuerung: ${s.name}`;
     return true;
   }
@@ -81,8 +82,11 @@ export function switchTo(sim, id) {
   }
   s.fleet.splice(s.fleet.indexOf(craft), 1);
   const at = craftState(sim.system, craft, s.time);
+  // Its panels kept working while it was parked, about half the time in the sun.
+  const gear = equipment(sim.parts, craft.stages);
+  const charge = Math.min(gear.battery, (craft.charge ?? gear.battery) + gear.solar * 0.5 * (s.time - craft.t));
   Object.assign(s, {
-    name: craft.name, body: craft.body, r: at.r, v: at.v, stages: craft.stages,
+    charge, name: craft.name, body: craft.body, r: at.r, v: at.v, stages: craft.stages,
     status: craft.status === 'landed' ? 'landed' : 'flying', flown: true, peak: craft.peak,
     visitedMoon: craft.visitedMoon, orbit: null, node: null, throttle: 0, chute: 0, heat: 0,
     warpIndex: 0, rcs: vec(), inAir: false, selected: null, dockedTo: null, assist: 'hold',
