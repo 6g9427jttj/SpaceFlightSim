@@ -22,6 +22,7 @@ Ein Webserver ist nötig (ES-Module); nach dem ersten Laden läuft das Spiel auc
 | Pfeiltasten | Steuerdüsen |
 | B, P, U, G | Knoten, Fallschirm, Abdocken, Tanken |
 | C, 4, 5, 6 | Ziel wählen, Schiff parken, Ziel steuern, Treibstoff geben |
+| Esc | Pause: Missionslog, Flotte, Optionen, Datei sichern und laden |
 | Leertaste | Stufe trennen |
 | , / . | Zeitraffer |
 | Mausrad, + / −, M | Zoom, Karte |
@@ -43,6 +44,9 @@ Beide Versionen zeigen auf Touch-Geräten Bildschirmtasten: Flugsteuerung unten,
 - [x] Eigene Schiffe parken (`4`, stabile Umlaufbahn oder Boden), ein weiteres starten und daran andocken: beide brauchen einen Kopplungsstutzen, Treibstoff fließt in beide Richtungen (`G`, `6`), die Steuerung lässt sich wechseln (`5`)
 - [x] Strom: Batterie, Solarzellen, Schatten hinter Planet und Mond. Drehen, Lagehilfe und Steuerdüsen brauchen Ladung
 - [x] Funk: Antenne und Parabolantenne, sechs Bodenstationen, geparkte Schiffe als Relais, Sichtverbindung nötig. Ohne Funk keine Manöverplanung
+- [x] Pause mit Missionslog, Flottenübersicht (umbenennen, als Ziel wählen, steuern, entfernen) und Speicherstände als Datei
+- [x] Textgröße und „Weniger Bewegung“ in den Optionen
+- [x] Zielanzeige mit Abstand und Tempo je Richtung und Ausrichtung. Andocken: 3 m, 0,5 m/s, 10°
 - [x] Mondrakete als Vorlage im Raketenbau. Die Standardrakete kommt nur mit fast perfektem Flug vom Mond zurück und hat dort keinen Funk
 - [x] Raketenbau auf einem Raster (7 × 16): Teile neben- und übereinander, mehrere Triebwerke je Stufe, eine Reihe mit Stufentrenner beendet eine Stufe, Delta-v und Schub/Gewicht je Stufe
 - [x] Ton, Gamepad, Tastenbelegung (unter „Optionen“)

@@ -263,7 +263,7 @@ export function createRenderer(canvas, catalog) {
   function drawStation(station, color) {
     const p = screen(station.r);
     if (view.mpp > 8) {
-      marker(station.r, 'Station', color);
+      marker(station.r, station.label, color);
       return;
     }
     ctx.save();
@@ -293,13 +293,13 @@ export function createRenderer(canvas, catalog) {
       const pro = o.landed ? null : scale(o.v, 1 / len(o.v));
       const port = o.landed ? o.r : add(o.r, scale(pro, nose));
       if (!o.stages) {
-        drawStation({ r: add(centre, port), v: o.v }, color);
+        drawStation({ r: add(centre, port), v: o.v, label: o.selected ? '▶ Station' : 'Station' }, color);
         continue;
       }
       const height = layoutHeight(layout(catalog, o.stages));
       // In orbit the craft points backwards, its nose at the port; on the ground it stands upright.
       const bottom = add(centre, o.landed ? o.r : add(port, scale(pro, height)));
-      if (height / view.mpp < 18) marker(bottom, o.name, color);
+      if (height / view.mpp < 18) marker(bottom, o.selected ? `▶ ${o.name}` : o.name, color);
       else {
         const angle = angleOf(o.landed ? o.r : scale(pro, -1));
         drawShip({ stages: o.stages, angle, status: 'parked', throttle: 0, chute: 0 }, bottom, 0);

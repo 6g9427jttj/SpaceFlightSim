@@ -13,9 +13,11 @@ import { add, sub, scale } from '../core/vec.js';
 import { createKeyboard } from '../input/keyboard.js';
 import { createTouchControls, isTouch } from '../input/touch.js';
 import { createHud } from '../ui/hud.js';
-import { save, load } from '../storage/saves.js';
+import { save, load, exportData, importData } from '../storage/saves.js';
 import { createPanels } from './panels.js';
 import { createBuilder, createOptions } from './dialogs.js';
+import { createMenu, createMissionLog, createFleet } from './screens.js';
+import { apply as applySettings } from './settings.js';
 import { createBindings } from './bindings.js';
 import { createSound } from './sound.js';
 import { createGamepad } from './gamepad.js';
@@ -29,6 +31,7 @@ const write = (key, value) => {
 };
 
 export async function startGame(view) {
+  applySettings();
   const [bodies, catalog, missions] = await Promise.all(['bodies', 'parts', 'missions'].map((n) => json(`data/${n}.json`)));
   const prefix = view.prefix;
   const slot = (name) => `${prefix}${name}`;
@@ -86,6 +89,12 @@ export async function startGame(view) {
     save(sim, slot('auto'));
     reset();
   }
+  function steer(id) {
+    if (switchTo(sim, id)) {
+      reset();
+      save(sim, slot('auto'));
+    }
+  }
   const warp = (step) => {
     sim.state.warpIndex = Math.max(0, Math.min(WARPS.length - 1, sim.state.warpIndex + step));
   };
@@ -110,11 +119,9 @@ export async function startGame(view) {
     Digit5: () => {
       const id = target(sim.system, sim.state)?.id;
       if (!id || id === STATION) return say('Zuerst ein geparktes Schiff als Ziel wählen');
-      if (switchTo(sim, id)) {
-        reset();
-        save(sim, slot('auto'));
-      }
+      steer(id);
     },
+    Escape: () => menu.open(),
     Digit6: () => transferFuel(sim, 500, true),
     ...view.actions({ restart, restore: () => restoreFrom('auto') }),
   };
@@ -141,19 +148,58 @@ export async function startGame(view) {
     actions: [...view.keyList, ['KeyC', 'Ziel wählen'], ['Digit4', 'Schiff parken'], ['Digit5', 'Ziel steuern'],
       ['Digit6', 'Treibstoff geben']],
     bindings, sound,
-    clearFleet() {
-      sim.state.fleet = [];
-      sim.state.craftCount = 0;
-      sim.state.selected = null;
-      if (sim.state.status === 'docked' && sim.state.dockedTo !== STATION) undock(sim);
+  });
+  const log = createMissionLog({ missions, done: () => done });
+  const fleet = createFleet({
+    sim: () => sim,
+    aim(id) { sim.state.selected = id; },
+    steer,
+    remove(id) {
+      sim.state.fleet = sim.state.fleet.filter((c) => c.id !== id);
       save(sim, slot('auto'));
     },
   });
+  const menu = createMenu(() => [
+    ['Missionslog', log.open],
+    [`Flotte (${sim.state.fleet.length})`, fleet.open],
+    ['Raketenbau', builder.open],
+    ['Optionen', options.open],
+    ['Spielstände als Datei sichern', download],
+    ['Datei laden', upload],
+  ]);
+
+  function download() {
+    if (sim.state.status !== 'crashed') save(sim, slot('auto'));
+    try {
+      const url = URL.createObjectURL(new Blob([exportData(prefix)], { type: 'application/json' }));
+      Object.assign(document.createElement('a'), { href: url, download: `spaceflightsim${prefix ? '-3d' : ''}.json` }).click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch { say('Sichern nicht möglich'); }
+  }
+  const picker = Object.assign(document.createElement('input'), { type: 'file', accept: '.json,application/json', hidden: true });
+  document.body.append(picker);
+  picker.addEventListener('change', async () => {
+    const file = picker.files[0];
+    picker.value = '';
+    if (!file) return;
+    try {
+      importData(prefix, await file.text(), fresh);
+    } catch (error) {
+      say(error instanceof SyntaxError ? 'Die Datei ist beschädigt' : error.message);
+      return;
+    }
+    done = read(doneKey, []);
+    const saved = read(designKey, STARTER);
+    design = checkDesign(catalog, saved).length ? STARTER : toCells(catalog, saved);
+    if (!restoreFrom('auto')) restart();
+    say('Datei geladen');
+  });
+  function upload() { picker.click(); }
   panels.tools.addEventListener('click', (e) => {
     const open = e.target.closest('button')?.dataset.open;
     if (!open) return;
     e.target.closest('details.menu')?.removeAttribute('open');
-    (open === 'builder' ? builder : options).open();
+    ({ builder, menu })[open].open();
   });
   createTouchControls(document.body, keys);
 

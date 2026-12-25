@@ -9,7 +9,7 @@ export function createKeyboard(target, onPress, translate = (code) => code) {
   target.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
     const code = translate(e.code);
-    if (code === 'Space' || code?.startsWith('Arrow')) e.preventDefault();
+    if (code === 'Space' || code === 'Escape' || code?.startsWith('Arrow')) e.preventDefault();
     if (code) press(code, e.repeat);
   });
   target.addEventListener('keyup', (e) => release(translate(e.code)));

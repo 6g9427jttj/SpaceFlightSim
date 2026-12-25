@@ -1,6 +1,7 @@
 // The rocket as simple solids. Origin at the bottom of the stack, nose along +Y.
 import * as THREE from '../../vendor/three/three.min.js';
 import { layout, layoutHeight } from '../core/design.js';
+import { reducedMotion } from '../app/settings.js';
 
 const material = (color) => new THREE.MeshLambertMaterial({ color });
 
@@ -86,7 +87,7 @@ export function createShip(catalog) {
     }
     group.quaternion.set(state.q.x, state.q.y, state.q.z, state.q.w);
     flame.visible = state.status === 'flying' && state.throttle > 0 && state.stages[0].fuel > 0;
-    flame.scale.set(1, 2 + state.throttle * 6 + Math.random() * 0.6, 1);
+    flame.scale.set(1, 2 + state.throttle * 6 + (reducedMotion() ? 0 : Math.random() * 0.6), 1);
     chute.visible = state.chute > 0;
     chute.position.y = height + 9;
     chute.scale.setScalar(2 + 6 * state.chute);

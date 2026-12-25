@@ -23,7 +23,10 @@ export function parkProblem(system, s) {
 }
 
 function asCraft(system, s) {
-  if (!s.name) s.name = `Schiff ${++s.craftCount}`;
+  if (!s.craftId) {
+    s.craftId = `craft${++s.craftCount}`;
+    s.name ??= `Schiff ${s.craftCount}`;
+  }
   let r = s.r;
   if (s.status === 'landed') {
     // Move aside, so the next rocket does not stand inside this one.
@@ -31,7 +34,7 @@ function asCraft(system, s) {
     r = { ...polar(a, Math.hypot(r.x, r.y)), z: r.z };
   }
   return {
-    id: `craft${s.name.replace(/\D/g, '')}`, name: s.name, body: s.body, t: s.time, r, v: s.v,
+    id: s.craftId, name: s.name, body: s.body, t: s.time, r, v: s.v,
     status: s.status === 'landed' ? 'landed' : 'orbit',
     stages: structuredClone(s.stages), charge: s.charge, peak: s.peak, visitedMoon: s.visitedMoon,
   };
@@ -47,6 +50,8 @@ export function park(sim) {
   }
   const craft = asCraft(sim.system, s);
   s.fleet.push(craft);
+  // The ship now belongs to the fleet; this flight no longer carries its identity.
+  s.craftId = s.name = null;
   return craft;
 }
 
@@ -86,7 +91,7 @@ export function switchTo(sim, id) {
   const gear = equipment(sim.parts, craft.stages);
   const charge = Math.min(gear.battery, (craft.charge ?? gear.battery) + gear.solar * 0.5 * (s.time - craft.t));
   Object.assign(s, {
-    charge, name: craft.name, body: craft.body, r: at.r, v: at.v, stages: craft.stages,
+    charge, name: craft.name, craftId: craft.id, body: craft.body, r: at.r, v: at.v, stages: craft.stages,
     status: craft.status === 'landed' ? 'landed' : 'flying', flown: true, peak: craft.peak,
     visitedMoon: craft.visitedMoon, orbit: null, node: null, throttle: 0, chute: 0, heat: 0,
     warpIndex: 0, rcs: vec(), inAir: false, selected: null, dockedTo: null, assist: 'hold',
@@ -102,8 +107,9 @@ export function undockShip(sim) {
   if (s.status !== 'docked') return false;
   const at = targetState(sim.system, s, s.dockedTo ?? STATION);
   const back = unit(at.v);
+  // Far enough away not to catch again at once.
   s.status = 'flying';
-  s.r = sub(at.r, scale(back, 3));
+  s.r = sub(at.r, scale(back, 5));
   s.v = sub(at.v, scale(back, 0.3));
   s.orbit = null;
   s.dockedTo = null;

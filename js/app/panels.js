@@ -1,11 +1,11 @@
 // Panels that both versions share: context actions, maneuver node, missions, station.
 import { nodeVector, adjustNode, nodeToApsis, addNode } from '../core/node.js';
-import { target, targetIds, closestApproach, hasPart } from '../core/station.js';
+import { target, targetIds, closestApproach, hasPart, DOCK } from '../core/station.js';
 import { parkProblem } from '../core/fleet.js';
 import { link, powered } from '../core/power.js';
 import { heatLimit, CHUTE } from '../core/sim.js';
 import { period } from '../core/orbit.js';
-import { len, dot, sub } from '../core/vec.js';
+import { len, dot, sub, unit } from '../core/vec.js';
 import { distance } from '../ui/hud.js';
 
 const html = (markup) => {
@@ -31,7 +31,7 @@ export function createPanels({ sim, missions, done, threeD, basis }) {
   </nav>`);
   const tools = html(`<div class="tools">
     <button type="button" data-open="builder">Raketenbau</button>
-    <button type="button" data-open="options">Optionen</button>
+    <button type="button" data-open="menu">Pause</button>
   </div>`);
   document.body.append(actions);
   const sheet = document.querySelector('.sheet');
@@ -131,9 +131,15 @@ export function createPanels({ sim, missions, done, threeD, basis }) {
       }
       // Position of the target in the ship's own directions.
       const axes = basis(s);
-      const offsets = axes.map(([label, axis]) => `${label} ${dot(near.offset, axis).toFixed(1)} m`).join(' · ');
+      // Distance to the target and own speed along each of them: what docking is steered by.
+      const offsets = axes.map(([label, axis]) =>
+        `${label} ${dot(near.offset, axis).toFixed(1)} m, ${dot(near.velocity, axis).toFixed(2)} m/s`).join('\n');
       const lines = [`${near.name}: ${distance(near.distance)} · ${near.speed.toFixed(2)} m/s`, offsets];
       if (flying) lines.push(`Nächste Annäherung ${distance(approach.distance)} in ${clock(approach.t - s.time)}`);
+      if (near.distance < 500 && !near.craft?.status?.startsWith('landed')) {
+        const off = Math.acos(Math.min(1, dot(axes[0][1], unit(near.at.v)))) * (180 / Math.PI);
+        lines.push(`Ausrichtung ${off.toFixed(0)}° · Andocken: ${DOCK.distance} m, ${DOCK.speed} m/s, ${Math.round(DOCK.angle * 180 / Math.PI)}°`);
+      }
       if (!hasPart(s, 'port') || (near.craft && !hasPart(near.craft, 'port'))) lines.push('Ohne Kopplungsstutzen an beiden kein Andocken.');
       if (s.fine) lines.push('Feindüsen aktiv');
       setText(station.querySelector('p'), lines.join('\n'));

@@ -1,13 +1,20 @@
 // Ship builder and options.
+import { TEXT_SIZES, textSize, cycleTextSize, reducedMotion, toggleMotion } from './settings.js';
 import { equipment } from '../core/power.js';
 import { checkDesign, designStats, toCells, rowsOf, GRID, STARTER, MOON_SHIP } from '../core/design.js';
 
-const element = (tag, props = {}, ...children) => {
+export const element = (tag, props = {}, ...children) => {
   const node = Object.assign(document.createElement(tag), props);
   node.append(...children);
   return node;
 };
-const button = (label, onclick, props = {}) => element('button', { type: 'button', textContent: label, onclick, ...props });
+export const button = (label, onclick, props = {}) => element('button', { type: 'button', textContent: label, onclick, ...props });
+
+export function sheet() {
+  const dialog = element('dialog', { className: 'sheetbox' });
+  document.body.append(dialog);
+  return dialog;
+}
 
 // Short labels and colours of the parts in the grid.
 const TILES = {
@@ -116,7 +123,7 @@ export function createBuilder(catalog, { design, launch }) {
   };
 }
 
-export function createOptions({ actions, bindings, sound, clearFleet }) {
+export function createOptions({ actions, bindings, sound }) {
   const dialog = element('dialog', { className: 'sheetbox' });
   document.body.append(dialog);
   const codes = actions.map(([code]) => code);
@@ -126,7 +133,8 @@ export function createOptions({ actions, bindings, sound, clearFleet }) {
     dialog.replaceChildren(
       element('h2', { textContent: 'Optionen' }),
       button(sound.muted ? 'Ton: aus' : 'Ton: an', () => { sound.toggle(); render(); }),
-      button('Geparkte Schiffe entfernen', (e) => { clearFleet(); e.target.disabled = true; }),
+      button(`Textgröße: ${TEXT_SIZES[textSize()]}`, () => { cycleTextSize(); render(); }),
+      button(reducedMotion() ? 'Weniger Bewegung: an' : 'Weniger Bewegung: aus', () => { toggleMotion(); render(); }),
       element('h3', { textContent: 'Tastenbelegung' }),
       element('ol', { className: 'stack' }, ...actions.map(([code, label]) => element('li', {},
         element('span', { textContent: label }),

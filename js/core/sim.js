@@ -53,6 +53,7 @@ export function createSim(bodies, catalog, attitude = planar) {
     fleet: [], // craft left behind: { id, name, body, t, r, v, status, stages }
     craftCount: 0,
     name: null,
+    craftId: null,
     flown: false,
     selected: null, // chosen target id
     dockedTo: null,
@@ -420,11 +421,16 @@ export function serialize(sim) {
   return JSON.stringify({ ...sim.state, message });
 }
 
+const goodStages = (sim, stages) => Array.isArray(stages) && stages.length > 0 &&
+  stages.every((s) => Array.isArray(s.parts) && s.parts.every((id) => Object.hasOwn(sim.parts, id)));
+
 export function restore(sim, text) {
   const data = JSON.parse(text);
   const ok = data?.version === SAVE_VERSION && Number.isFinite(data.time) &&
     Number.isFinite(data.r?.x) && Number.isFinite(data.v?.x) && Number.isFinite(data.angle) &&
-    sim.system[data.body] && (!sim.state.q || Number.isFinite(data.q?.w)) && Array.isArray(data.stages) && data.stages.length > 0;
+    sim.system[data.body] && (!sim.state.q || Number.isFinite(data.q?.w)) && goodStages(sim, data.stages) &&
+    (data.fleet === undefined || (Array.isArray(data.fleet) && data.fleet.every((c) => sim.system[c?.body] &&
+      Number.isFinite(c.r?.x) && Number.isFinite(c.v?.x) && goodStages(sim, c.stages))));
   if (!ok) throw new Error('Spielstand ist ungültig');
   Object.assign(sim.state, data);
 }

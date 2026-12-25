@@ -339,3 +339,39 @@ test('the moon rocket has more delta-v than the standard one and keeps its link 
   Object.assign(sim.state, { body: 'moon', r: scale(unit(moonAt), -260000) });
   assert.ok(link(sim));
 });
+
+test('new missions: park, join an own craft, relay', () => {
+  const sim = fresh();
+  const s = sim.state;
+  assert.ok(!completed(missions, sim, []).includes('park'));
+  inOrbit(sim, 100000);
+  s.flown = true;
+  const craft = park(sim);
+  assert.ok(completed(missions, sim, []).includes('park'));
+  assert.ok(!completed(missions, sim, []).includes('join'));
+  Object.assign(s, { status: 'docked', dockedTo: craft.id });
+  assert.ok(completed(missions, sim, []).includes('join'));
+});
+
+test('saves reject unknown parts and broken fleets', () => {
+  const sim = fresh();
+  const good = JSON.parse(serialize(sim));
+  restore(fresh(), JSON.stringify(good));
+  assert.throws(() => restore(fresh(), JSON.stringify({ ...good, stages: [{ parts: ['warp'] }] })));
+  assert.throws(() => restore(fresh(), JSON.stringify({ ...good, fleet: [{ body: 'mars' }] })));
+});
+
+test('a renamed craft keeps its identity', () => {
+  const sim = fresh();
+  const s = sim.state;
+  inOrbit(sim, 100000);
+  s.flown = true;
+  const first = park(sim);
+  first.name = 'Relais';
+  inOrbit(sim, 120000);
+  assert.ok(switchTo(sim, first.id));
+  assert.equal(s.fleet.length, 1);
+  assert.notEqual(s.fleet[0].id, first.id);
+  assert.ok(switchTo(sim, s.fleet[0].id));
+  assert.deepEqual(s.fleet.map((c) => c.id), [first.id]);
+});

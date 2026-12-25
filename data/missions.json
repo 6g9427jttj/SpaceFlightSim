@@ -14,5 +14,11 @@
   { "id": "home", "name": "Wieder daheim", "goal": "Zur Heimat zurückkehren und landen", "type": "returned",
     "hints": ["Die Periapsis auf etwa 35 km legen.", "Stufe trennen, Lagehilfe retrograd (Hitzeschild voraus), dann Fallschirm."] },
   { "id": "dock", "name": "Rendezvous", "goal": "An der Station in 150 km andocken", "type": "docked",
-    "hints": ["Das Schiff braucht einen Kopplungsstutzen (Raketenbau).", "Nah an der Station: Lagehilfe prograd und mit den Steuerdüsen fein annähern (unter 0,5 m/s)."] }
+    "hints": ["Das Schiff braucht einen Kopplungsstutzen (Raketenbau).", "Nah an der Station: Lagehilfe prograd und mit den Steuerdüsen fein annähern (unter 0,5 m/s)."] },
+  { "id": "park", "name": "Zurückgelassen", "goal": "Ein Schiff auf stabiler Umlaufbahn parken", "type": "parked",
+    "hints": ["Kreisbahn über 70 km erreichen, dann „Parken“.", "Das geparkte Schiff fliegt weiter, während du neu startest."] },
+  { "id": "join", "name": "Treffpunkt", "goal": "An ein eigenes geparktes Schiff andocken", "type": "joined",
+    "hints": ["Beide Schiffe brauchen einen Kopplungsstutzen (im Raketenbau oben aufsetzen).", "Das geparkte Schiff als Ziel wählen. Nah dran: prograd ausrichten und mit den Steuerdüsen anlegen: höchstens 3 m, 0.5 m/s, 10°."] },
+  { "id": "relay", "name": "Funkbrücke", "goal": "Über ein geparktes Schiff Funkkontakt halten", "type": "relayed",
+    "hints": ["Ein Schiff mit Antenne oder Parabolantenne parken.", "Mit dem nächsten Schiff dorthin fliegen, wo keine Bodenstation in Sicht ist, zum Beispiel hinter den Mond."] }
 ]

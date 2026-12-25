@@ -3,7 +3,7 @@ import { vec, polar, sub, len, dot, unit } from './vec.js';
 import { propagate } from './orbit.js';
 
 export const STATION = 'station';
-export const DOCK = { distance: 1, speed: 0.5, angle: (10 * Math.PI) / 180 };
+export const DOCK = { distance: 3, speed: 0.5, angle: (10 * Math.PI) / 180 };
 
 export function stationState(system, t) {
   const { radius, mu } = system.home;

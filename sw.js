@@ -1,9 +1,9 @@
 // Offline play: serve from the cache, refresh it in the background.
-const CACHE = 'spaceflightsim-v9';
+const CACHE = 'spaceflightsim-v10';
 const FILES = [
   './', 'index.html', '3d.html', 'css/style.css', 'data/bodies.json', 'data/parts.json', 'data/missions.json',
   'js/main.js',
-  'js/app/game.js', 'js/app/panels.js', 'js/app/dialogs.js', 'js/app/bindings.js', 'js/app/sound.js', 'js/app/gamepad.js',
+  'js/app/game.js', 'js/app/panels.js', 'js/app/dialogs.js', 'js/app/screens.js', 'js/app/settings.js', 'js/app/bindings.js', 'js/app/sound.js', 'js/app/gamepad.js',
   'js/core/vec.js', 'js/core/loop.js', 'js/core/bodies.js', 'js/core/orbit.js',
   'js/core/coast.js', 'js/core/vessel.js', 'js/core/sim.js',
   'js/core/quat.js', 'js/core/node.js', 'js/core/station.js', 'js/core/fleet.js', 'js/core/power.js', 'js/core/design.js', 'js/core/missions.js', 'js/core/attitude3d.js', 'js/core/orbit3.js',
