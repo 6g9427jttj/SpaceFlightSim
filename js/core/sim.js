@@ -6,7 +6,8 @@ import { findEvent, switchBody } from './coast.js';
 import { createStages, totalMass, G0 } from './vessel.js';
 import { STEP } from './loop.js';
 import { nodeVector, trackBurn } from './node.js';
-import { stationState, target, canDock, hasPart } from './station.js';
+import { target, targetState, canDock, hasPart, STATION } from './station.js';
+import { undockShip, transferFuel } from './fleet.js';
 
 export const WARPS = [1, 5, 10, 50, 100, 1000, 10000, 100000];
 export const POWERED_WARP = 4;
@@ -47,6 +48,12 @@ export function createSim(bodies, catalog, attitude = planar) {
     peak: 0, // highest point of this flight
     visitedMoon: false,
     stationFuel: 6000,
+    fleet: [], // craft left behind: { id, name, body, t, r, v, status, stages }
+    craftCount: 0,
+    name: null,
+    flown: false,
+    selected: null, // chosen target id
+    dockedTo: null,
   };
   attitude.init?.(state);
   return { system, state, attitude };
@@ -93,29 +100,7 @@ export function openChute(sim) {
   return false;
 }
 
-export function undock(sim) {
-  const s = sim.state;
-  if (s.status !== 'docked') return false;
-  const station = stationState(sim.system, s.time);
-  const back = unit(station.v);
-  s.status = 'flying';
-  s.r = sub(station.r, scale(back, 3));
-  s.v = sub(station.v, scale(back, 0.3));
-  s.orbit = null;
-  s.message = 'Abgedockt';
-  return true;
-}
-
-export function transferFuel(sim, amount = 500) {
-  const s = sim.state;
-  if (s.status !== 'docked') return 0;
-  const tank = s.stages[0];
-  const moved = Math.max(0, Math.min(amount, s.stationFuel, tank.capacity - tank.fuel));
-  tank.fuel += moved;
-  s.stationFuel -= moved;
-  s.message = moved ? `${Math.round(moved)} kg Treibstoff übertragen` : 'Nichts zu übertragen';
-  return moved;
-}
+export { undockShip as undock, transferFuel };
 
 export function cycleAssist(s, modes = ASSIST) {
   s.assist = modes[(modes.indexOf(s.assist) + 1) % modes.length];
@@ -126,6 +111,7 @@ export function cycleAssist(s, modes = ASSIST) {
 export const planar = {
   modes: ASSIST,
   forward: (s) => polar(s.angle),
+  face(s, direction) { s.angle = s.hold = angleOf(direction); },
   settle(s) { s.angle = s.hold = angleOf(s.r); },
   upright(s, most) {
     const error = wrapAngle(angleOf(s.r) - s.angle);
@@ -361,7 +347,7 @@ export function tick(sim, input = {}) {
 
   if (s.status === 'docked') {
     s.time += STEP * effectiveWarp(s);
-    Object.assign(s, stationState(sim.system, s.time));
+    Object.assign(s, targetState(sim.system, s, s.dockedTo ?? STATION));
     return;
   }
 
@@ -377,6 +363,7 @@ export function tick(sim, input = {}) {
       return;
     }
     s.status = 'flying';
+    s.flown = true;
     s.message = '';
     s.peak = 0;
   }
@@ -391,7 +378,9 @@ export function tick(sim, input = {}) {
   if (s.body === 'home') s.peak = Math.max(s.peak, len(s.r) - sim.system.home.radius);
   else s.visitedMoon = true;
   if (canDock(sim.system, s, sim.attitude.forward(s))) {
-    Object.assign(s, stationState(sim.system, s.time));
+    const met = target(sim.system, s);
+    s.dockedTo = met.id;
+    Object.assign(s, { r: met.at.r, v: met.at.v });
     s.status = 'docked';
     s.orbit = null;
     s.node = null;

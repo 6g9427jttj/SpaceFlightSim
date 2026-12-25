@@ -1,5 +1,5 @@
 // Draws the world. Everything is made camera-relative before it reaches the canvas.
-import { vec, add, sub, len, polar, angleOf, wrapAngle } from '../core/vec.js';
+import { vec, add, sub, scale, len, polar, angleOf, wrapAngle } from '../core/vec.js';
 import { bodyState } from '../core/bodies.js';
 import { elements } from '../core/orbit.js';
 import { layout, layoutHeight, CELL_WIDTH } from '../core/design.js';
@@ -117,7 +117,7 @@ export function createRenderer(canvas, catalog) {
     ctx.fillText(label, q.x + 7, q.y - 6);
   }
 
-  function drawLeg(system, leg, time, color) {
+  function drawLeg(system, leg, time, color, plain = false) {
     const body = system[leg.orbit.body];
     // A later leg is drawn around the body's position at the moment it starts.
     const centre = bodyState(system, body.id, Math.max(time, leg.from)).r;
@@ -146,6 +146,7 @@ export function createRenderer(canvas, catalog) {
       const off = (((nu - from) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
       return off <= to - from + 1e-9;
     };
+    if (plain) return;
     if (passes(0) && el.periapsis > body.radius) marker(at(0), 'Pe', color);
     if (el.e < 1 && el.e > 1e-3 && passes(Math.PI)) marker(at(Math.PI), 'Ap', color);
     if (leg.event?.type === 'ground') marker(add(centre, leg.event.state.r), 'Aufschlag', '#ff6b5e');
@@ -248,10 +249,10 @@ export function createRenderer(canvas, catalog) {
   }
 
   // The station: a port at the back, a hull and two solar panels, facing along its orbit.
-  function drawStation(station) {
+  function drawStation(station, color) {
     const p = screen(station.r);
     if (view.mpp > 8) {
-      marker(station.r, 'Station', '#8fd3ff');
+      marker(station.r, 'Station', color);
       return;
     }
     ctx.save();
@@ -268,6 +269,31 @@ export function createRenderer(canvas, catalog) {
     ctx.fillRect(3, -14, 4, 10);
     ctx.fillRect(3, 4, 4, 10);
     ctx.restore();
+  }
+
+  // The station and parked craft. Each port meets the nose of the ship being flown.
+  function drawOthers(system, others, time, nose) {
+    for (const o of others) {
+      const centre = bodyState(system, o.body, time).r;
+      const color = o.selected ? '#ffd166' : '#8fd3ff';
+      if (o.selected && !o.landed) {
+        drawLeg(system, { orbit: { body: o.body }, state: o, from: time }, time, '#3b6f8f', true);
+      }
+      const pro = o.landed ? null : scale(o.v, 1 / len(o.v));
+      const port = o.landed ? o.r : add(o.r, scale(pro, nose));
+      if (!o.stages) {
+        drawStation({ r: add(centre, port), v: o.v }, color);
+        continue;
+      }
+      const height = layoutHeight(layout(catalog, o.stages));
+      // In orbit the craft points backwards, its nose at the port; on the ground it stands upright.
+      const bottom = add(centre, o.landed ? o.r : add(port, scale(pro, height)));
+      if (height / view.mpp < 18) marker(bottom, o.name, color);
+      else {
+        const angle = angleOf(o.landed ? o.r : scale(pro, -1));
+        drawShip({ stages: o.stages, angle, status: 'parked', throttle: 0, chute: 0 }, bottom, 0);
+      }
+    }
   }
 
   function draw(sim, shown, path, mpp, extra) {
@@ -296,7 +322,7 @@ export function createRenderer(canvas, catalog) {
       extra.preview.legs.forEach((leg) => drawLeg(system, leg, shown.time, '#e08bff'));
       marker(add(bodyState(system, shown.body, shown.time).r, extra.preview.at), 'Knoten', '#e08bff');
     }
-    drawStation(extra.station);
+    drawOthers(system, extra.others, shown.time, layoutHeight(layout(catalog, state.stages)));
     drawShip({ ...state, angle: shown.angle }, position, state.heat);
   }
 

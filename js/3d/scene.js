@@ -1,7 +1,7 @@
 // Camera-relative 3D view: the camera sits at the origin and the world moves around it.
 import * as THREE from '../../vendor/three/three.min.js';
 import { vec, add, sub, scale, len, unit, cross3, dot } from '../core/vec.js';
-import { rotate } from '../core/quat.js';
+import { rotate, fromAxis, turnTowards } from '../core/quat.js';
 import { bodyState } from '../core/bodies.js';
 import { frame3 } from '../core/orbit3.js';
 import { createPlanet } from './planet.js';
@@ -81,6 +81,16 @@ export function createScene(canvas, system, catalog) {
   const eventDot = dotMarker(0xff6b5e, 8);
   const nodeDot = dotMarker(0xe08bff, 11);
   const stationDot = dotMarker(0x8fd3ff, 8);
+  const parked = new Map(); // craft id -> { ship, dot }
+
+  function parkedCraft(id) {
+    if (!parked.has(id)) {
+      const made = { ship: createShip(catalog), dot: dotMarker(0x8fd3ff, 8) };
+      scene.add(made.ship.group);
+      parked.set(id, made);
+    }
+    return parked.get(id);
+  }
 
   // Camera control: drag to look around, wheel to zoom.
   const chase = { yaw: 0, pitch: 0.15, distance: 40 };
@@ -176,12 +186,40 @@ export function createScene(canvas, system, catalog) {
     moon.update(relative(moonAt));
 
     ship.update({ ...state, q: shown.q });
-    // The port meets the ship's nose.
-    const forward = unit(extra.station.v);
-    const port = add(extra.station.r, scale(forward, ship.height));
-    toThree(station.position, relative(port));
-    station.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), toThree(new THREE.Vector3(), forward));
-    station.visible = view !== 'map';
+    // Ports meet the nose of the ship being flown.
+    stationDot.visible = false;
+    station.visible = false;
+    for (const [id, p] of parked) {
+      if (extra.others.some((o) => o.id === id)) continue;
+      scene.remove(p.ship.group, p.dot);
+      parked.delete(id);
+    }
+    let aimed = null;
+    for (const o of extra.others) {
+      const centre = bodyState(system, o.body, shown.time).r;
+      const pro = o.landed ? null : unit(o.v);
+      const port = o.landed ? o.r : add(o.r, scale(pro, ship.height));
+      const color = o.selected ? 0xffd166 : 0x8fd3ff;
+      if (o.selected && !o.landed) aimed = o;
+      let marker = stationDot;
+      if (!o.stages) {
+        toThree(station.position, relative(add(centre, port)));
+        station.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), toThree(new THREE.Vector3(), pro));
+        station.visible = view !== 'map';
+      } else {
+        const craft = parkedCraft(o.id);
+        marker = craft.dot;
+        const nose = o.landed ? unit(o.r) : scale(pro, -1);
+        const q = turnTowards(fromAxis(vec(0, 1), 0), vec(0, 1), nose, Math.PI);
+        craft.ship.update({ stages: o.stages, q, status: 'parked', throttle: 0, chute: 0, heat: 0 });
+        const bottom = o.landed ? o.r : add(port, scale(pro, craft.ship.height));
+        toThree(craft.ship.group.position, relative(add(centre, bottom)));
+        craft.ship.group.visible = view !== 'map';
+      }
+      marker.visible = view === 'map';
+      marker.material.color.set(color);
+      toThree(marker.position, relative(add(centre, o.r)));
+    }
     toThree(ship.group.position, relative(shipAt));
     ship.group.visible = view === 'chase';
 
@@ -217,11 +255,9 @@ export function createScene(canvas, system, catalog) {
       nodeDot.visible = true;
       toThree(nodeDot.position, relative(add(host, extra.preview.at)));
     }
-    stationDot.visible = stationOrbit.visible = view === 'map';
-    if (view === 'map') {
-      toThree(stationDot.position, relative(extra.station.r));
-      const radius = system.home.radius + system.station.altitude;
-      setLine(stationOrbit, (f) => relative(vec(Math.cos(f * Math.PI * 2) * radius, Math.sin(f * Math.PI * 2) * radius, 0)));
+    stationOrbit.visible = false;
+    if (view === 'map' && aimed) {
+      drawLeg(stationOrbit, { orbit: { body: aimed.body }, state: aimed, from: shown.time }, shown.time, relative);
     }
 
     moonOrbit.visible = view === 'map';

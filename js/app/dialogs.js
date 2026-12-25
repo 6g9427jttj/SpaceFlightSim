@@ -110,7 +110,7 @@ export function createBuilder(catalog, { design, launch }) {
   };
 }
 
-export function createOptions({ actions, bindings, sound }) {
+export function createOptions({ actions, bindings, sound, clearFleet }) {
   const dialog = element('dialog', { className: 'sheetbox' });
   document.body.append(dialog);
   const codes = actions.map(([code]) => code);
@@ -120,6 +120,7 @@ export function createOptions({ actions, bindings, sound }) {
     dialog.replaceChildren(
       element('h2', { textContent: 'Optionen' }),
       button(sound.muted ? 'Ton: aus' : 'Ton: an', () => { sound.toggle(); render(); }),
+      button('Geparkte Schiffe entfernen', (e) => { clearFleet(); e.target.disabled = true; }),
       element('h3', { textContent: 'Tastenbelegung' }),
       element('ol', { className: 'stack' }, ...actions.map(([code, label]) => element('li', {},
         element('span', { textContent: label }),

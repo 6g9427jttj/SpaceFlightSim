@@ -4,7 +4,9 @@ import { readFileSync } from 'node:fs';
 import { createSim, tick, stage, openChute, undock, transferFuel, planar } from '../js/core/sim.js';
 import { spatial } from '../js/core/attitude3d.js';
 import { addNode, adjustNode, nodeToApsis, nodeVector, nodePreview } from '../js/core/node.js';
-import { stationState, target } from '../js/core/station.js';
+import { stationState, target, cycleTarget, craftState } from '../js/core/station.js';
+import { park, switchTo, world, parkProblem } from '../js/core/fleet.js';
+import { serialize, restore } from '../js/core/sim.js';
 import { checkDesign, toStages, toCells, layout, designStats, designCatalog, STARTER } from '../js/core/design.js';
 import { createStages } from '../js/core/vessel.js';
 import { completed } from '../js/core/missions.js';
@@ -202,4 +204,77 @@ test('mission 1 can be flown the way its hints describe', () => {
     done = [...done, ...completed(missions, sim, done)];
   }
   assert.ok(done.includes('hop'), `${s.status} ${s.message}`);
+});
+
+test('craft: park one in orbit, launch another, dock, share fuel and switch', () => {
+  for (const attitude of [planar, spatial]) {
+    const withPorts = () => fresh(attitude, withPort());
+    const first = withPorts();
+    assert.match(parkProblem(first.system, first.state), /nicht gestartet/);
+    stage(first);
+    inOrbit(first, 200000);
+    first.state.flown = true;
+    stage(first);
+    first.state.time = 500;
+    const craft = park(first);
+    assert.equal(craft.name, 'Schiff 1');
+
+    const sim = withPorts();
+    const s = sim.state;
+    Object.assign(s, world(first.state));
+    s.status = 'flying';
+    s.flown = true;
+    stage(sim);
+    stage(sim);
+    s.time = 2000;
+    s.selected = craft.id;
+    const at = craftState(sim.system, craft, s.time);
+    const forward = unit(at.v);
+    s.r = sub(at.r, scale(forward, 3));
+    s.v = sub(at.v, scale(forward, -0.3));
+    attitude.face(s, forward);
+    if (attitude === spatial) s.assist = 'prograde';
+    for (let i = 0; i < 120 * 30 && s.status === 'flying'; i++) tick(sim);
+    assert.equal(s.status, 'docked', `${target(sim.system, s).distance}`);
+    assert.equal(s.dockedTo, craft.id);
+
+    const before = s.stages[0].fuel;
+    s.stages[0].fuel -= 700;
+    assert.equal(transferFuel(sim), 500);
+    assert.equal(transferFuel(sim, 100, true), 100);
+    assert.equal(s.stages[0].fuel, before - 300);
+
+    // Change seats while docked, then leave with the old craft.
+    assert.ok(switchTo(sim, craft.id));
+    assert.equal(s.name, 'Schiff 1');
+    assert.equal(s.fleet[0].name, 'Schiff 2');
+    assert.ok(undock(sim));
+    for (let i = 0; i < 120; i++) tick(sim);
+    assert.equal(s.status, 'flying');
+
+    // And hop over to the other one.
+    const saved = serialize(sim);
+    assert.ok(switchTo(sim, s.fleet[0].id));
+    assert.equal(s.name, 'Schiff 2');
+    assert.equal(s.fleet.length, 1);
+    const again = withPorts();
+    restore(again, saved);
+    assert.equal(again.state.fleet.length, 1);
+  }
+});
+
+test('craft: parked orbits keep running and unstable ones cannot be parked', () => {
+  const sim = fresh();
+  const s = sim.state;
+  inOrbit(sim, 100000);
+  s.flown = true;
+  s.v = scale(s.v, 0.8);
+  assert.equal(park(sim), null);
+  assert.equal(s.fleet.length, 0);
+  inOrbit(sim, 100000);
+  const craft = park(sim);
+  const later = craftState(sim.system, craft, 1e6);
+  assert.ok(Math.abs(len(later.r) - R - 100000) < 1);
+  s.selected = null;
+  assert.equal(cycleTarget(sim.system, s).id, 'station');
 });

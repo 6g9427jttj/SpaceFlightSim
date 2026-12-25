@@ -1,6 +1,8 @@
-// A station on a fixed circular orbit around the home planet, and docking.
-import { polar, sub, len, dot, unit } from './vec.js';
+// Things to meet in space: the station and craft parked earlier, and docking with them.
+import { vec, polar, sub, len, dot, unit } from './vec.js';
+import { propagate } from './orbit.js';
 
+export const STATION = 'station';
 export const DOCK = { distance: 1, speed: 0.5, angle: (10 * Math.PI) / 180 };
 
 export function stationState(system, t) {
@@ -11,30 +13,66 @@ export function stationState(system, t) {
   return { r: polar(a, orbit), v: polar(a + Math.PI / 2, orbit * rate) };
 }
 
-// Position and speed of the station as seen from the ship.
+// A parked craft coasts on its orbit, or stays where it landed.
+export function craftState(system, craft, t) {
+  if (craft.status === 'landed') return { r: craft.r, v: vec() };
+  const { r, v } = propagate(system[craft.body].mu, craft.r, craft.v, t - craft.t);
+  return { r, v };
+}
+
+export const findCraft = (s, id) => s.fleet.find((c) => c.id === id);
+
+// Ids of everything around the same body as the ship.
+export const targetIds = (system, s) => [
+  ...(s.body === 'home' && system.station ? [STATION] : []),
+  ...s.fleet.filter((c) => c.body === s.body).map((c) => c.id),
+];
+
+export function targetState(system, s, id, t = s.time) {
+  if (!targetIds(system, s).includes(id)) return null;
+  return id === STATION ? stationState(system, t) : craftState(system, findCraft(s, id), t);
+}
+
+function measure(system, s, id) {
+  const at = targetState(system, s, id);
+  const offset = sub(at.r, s.r);
+  const velocity = sub(s.v, at.v);
+  const craft = id === STATION ? null : findCraft(s, id);
+  return { id, craft, name: craft?.name ?? 'Station', at, offset, velocity, distance: len(offset), speed: len(velocity) };
+}
+
+// The current target as seen from the ship: the docked one, the chosen one or else the nearest.
 export function target(system, s) {
-  if (s.body !== 'home' || !system.station) return null;
-  const station = stationState(system, s.time);
-  const offset = sub(station.r, s.r);
-  const velocity = sub(s.v, station.v);
-  return { station, offset, velocity, distance: len(offset), speed: len(velocity) };
+  const ids = targetIds(system, s);
+  const wanted = s.status === 'docked' ? s.dockedTo ?? STATION : s.selected;
+  if (ids.includes(wanted)) return measure(system, s, wanted);
+  return ids.map((id) => measure(system, s, id)).sort((a, b) => a.distance - b.distance)[0] ?? null;
+}
+
+export function cycleTarget(system, s) {
+  const ids = targetIds(system, s);
+  if (!ids.length || s.status === 'docked') return null;
+  const now = target(system, s).id;
+  s.selected = ids[(ids.indexOf(now) + 1) % ids.length];
+  return target(system, s);
 }
 
 export const hasPart = (s, id) => s.stages.some((stage) => stage.parts.includes(id));
 
-// The port sits at the back of the station, so the ship arrives nose first, facing prograde.
+// Ports face backwards along the orbit, so the ship arrives nose first, facing prograde.
 export function canDock(system, s, forward) {
   const t = target(system, s);
   if (!t || t.distance > DOCK.distance || t.speed > DOCK.speed || !hasPart(s, 'port')) return false;
-  return Math.acos(Math.min(1, dot(forward, unit(t.station.v)))) <= DOCK.angle;
+  if (t.craft && (t.craft.status === 'landed' || !hasPart(t.craft, 'port'))) return false;
+  return Math.acos(Math.min(1, dot(forward, unit(t.at.v)))) <= DOCK.angle;
 }
 
-// Smallest distance to the station within the next orbit: { distance, t }.
-export function closestApproach(system, s, propagate, span) {
+// Smallest distance to a target within the next orbit: { distance, t }.
+export function closestApproach(system, s, span, id = STATION) {
   let best = { distance: Infinity, t: s.time };
   const look = (dt) => {
-    const p = propagate(system.home.mu, s.r, s.v, dt).r;
-    const d = len(sub(p, stationState(system, s.time + dt).r));
+    const p = propagate(system[s.body].mu, s.r, s.v, dt).r;
+    const d = len(sub(p, targetState(system, s, id, s.time + dt).r));
     if (d < best.distance) best = { distance: d, t: s.time + dt };
   };
   const N = 360;

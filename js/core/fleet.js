@@ -1,0 +1,126 @@
+// Leaving a craft behind, flying another one, and sharing supplies between them.
+import { vec, len, unit, scale, sub, polar, angleOf } from './vec.js';
+import { frame3 } from './orbit3.js';
+import { craftState, findCraft, target, targetState, STATION } from './station.js';
+
+export const MAX_FLEET = 8;
+const APART = 40; // metres between craft parked on the ground
+
+// Why the ship cannot be left behind right now, or null.
+export function parkProblem(system, s) {
+  if (s.status === 'docked') return 'Erst abdocken';
+  if (s.status === 'crashed') return 'Das Schiff ist zerstört';
+  if (!s.flown) return 'Die Rakete ist noch nicht gestartet';
+  if (s.fleet.length >= MAX_FLEET) return `Höchstens ${MAX_FLEET} geparkte Schiffe`;
+  if (s.status === 'landed') return null;
+  const body = system[s.body];
+  const orbit = frame3(body.mu, s.r, s.v);
+  const floor = body.radius + (body.atmosphere?.top ?? 1000);
+  const roof = s.body === 'moon' ? system.moon.soi : system.moon.orbitRadius - system.moon.soi;
+  if (!(orbit.periapsis > floor && orbit.apoapsis < roof)) return 'Parken geht nur auf stabiler Umlaufbahn oder am Boden';
+  return null;
+}
+
+function asCraft(system, s) {
+  if (!s.name) s.name = `Schiff ${++s.craftCount}`;
+  let r = s.r;
+  if (s.status === 'landed') {
+    // Move aside, so the next rocket does not stand inside this one.
+    const a = angleOf(r) - (APART * (1 + s.fleet.length % MAX_FLEET)) / len(r);
+    r = { ...polar(a, Math.hypot(r.x, r.y)), z: r.z };
+  }
+  return {
+    id: `craft${s.name.replace(/\D/g, '')}`, name: s.name, body: s.body, t: s.time, r, v: s.v,
+    status: s.status === 'landed' ? 'landed' : 'orbit',
+    stages: structuredClone(s.stages), peak: s.peak, visitedMoon: s.visitedMoon,
+  };
+}
+
+// Puts the ship into the fleet. The caller then starts a new flight.
+export function park(sim) {
+  const s = sim.state;
+  const problem = parkProblem(sim.system, s);
+  if (problem) {
+    s.message = problem;
+    return null;
+  }
+  const craft = asCraft(sim.system, s);
+  s.fleet.push(craft);
+  return craft;
+}
+
+// What a new flight takes over from the old one.
+export const world = (s) => structuredClone({
+  time: s.time, fleet: s.fleet, craftCount: s.craftCount, stationFuel: s.stationFuel,
+});
+
+function swap(a, b, keys) {
+  for (const k of keys) [a[k], b[k]] = [b[k], a[k]];
+}
+
+// Take over a parked craft. The one flown so far stays behind.
+export function switchTo(sim, id) {
+  const s = sim.state;
+  const craft = findCraft(s, id);
+  if (!craft) return false;
+  // Docked to it: only the seat changes.
+  if (s.status === 'docked' && s.dockedTo === id) {
+    if (!s.name) s.name = `Schiff ${++s.craftCount}`;
+    swap(s, craft, ['stages', 'name']);
+    s.message = `Steuerung: ${s.name}`;
+    return true;
+  }
+  if (s.status === 'docked') undockShip(sim);
+  if (s.status !== 'crashed' && s.flown) {
+    const problem = parkProblem(sim.system, s);
+    if (problem) {
+      s.message = problem;
+      return false;
+    }
+    s.fleet.push(asCraft(sim.system, s));
+  }
+  s.fleet.splice(s.fleet.indexOf(craft), 1);
+  const at = craftState(sim.system, craft, s.time);
+  Object.assign(s, {
+    name: craft.name, body: craft.body, r: at.r, v: at.v, stages: craft.stages,
+    status: craft.status === 'landed' ? 'landed' : 'flying', flown: true, peak: craft.peak,
+    visitedMoon: craft.visitedMoon, orbit: null, node: null, throttle: 0, chute: 0, heat: 0,
+    warpIndex: 0, rcs: vec(), inAir: false, selected: null, dockedTo: null, assist: 'hold',
+    message: `Steuerung: ${craft.name}`,
+  });
+  if (s.status === 'landed') sim.attitude.settle(s);
+  else sim.attitude.face(s, scale(unit(s.v), -1));
+  return true;
+}
+
+export function undockShip(sim) {
+  const s = sim.state;
+  if (s.status !== 'docked') return false;
+  const at = targetState(sim.system, s, s.dockedTo ?? STATION);
+  const back = unit(at.v);
+  s.status = 'flying';
+  s.r = sub(at.r, scale(back, 3));
+  s.v = sub(at.v, scale(back, 0.3));
+  s.orbit = null;
+  s.dockedTo = null;
+  s.message = 'Abgedockt';
+  return true;
+}
+
+// Moves fuel between the docked pair: to the ship, or (give) to the other craft.
+export function transferFuel(sim, amount = 500, give = false) {
+  const s = sim.state;
+  if (s.status !== 'docked') return 0;
+  const craft = target(sim.system, s)?.craft;
+  if (give && !craft) return 0;
+  const own = s.stages[0];
+  const other = craft?.stages[0];
+  const [from, to] = give ? [own, other] : [other, own];
+  const have = from ? from.fuel : s.stationFuel;
+  const moved = Math.max(0, Math.min(amount, have, to.capacity - to.fuel));
+  to.fuel += moved;
+  if (from) from.fuel -= moved;
+  else s.stationFuel -= moved;
+  s.message = moved ? `${Math.round(moved)} kg Treibstoff übertragen` : 'Nichts zu übertragen';
+  return moved;
+}

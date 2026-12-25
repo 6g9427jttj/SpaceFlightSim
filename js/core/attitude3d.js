@@ -32,6 +32,7 @@ export const spatial = {
     s.assist = 'hold';
   },
   forward: (s) => rotate(s.q, Y),
+  face(s, direction) { s.q = turnTowards(s.q, rotate(s.q, Y), direction, Math.PI); },
   // On the ground the ship stands upright and keeps its heading.
   settle(s) {
     s.q = turnTowards(s.q, rotate(s.q, Y), unit(s.r), Math.PI);

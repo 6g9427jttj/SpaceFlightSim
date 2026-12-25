@@ -1,8 +1,9 @@
 // Panels that both versions share: context actions, maneuver node, missions, station.
 import { nodeVector, adjustNode, nodeToApsis, addNode } from '../core/node.js';
-import { target, closestApproach, hasPart } from '../core/station.js';
+import { target, targetIds, closestApproach, hasPart } from '../core/station.js';
+import { parkProblem } from '../core/fleet.js';
 import { heatLimit, CHUTE } from '../core/sim.js';
-import { propagate, period } from '../core/orbit.js';
+import { period } from '../core/orbit.js';
 import { len, dot, sub } from '../core/vec.js';
 import { distance } from '../ui/hud.js';
 
@@ -21,6 +22,10 @@ export function createPanels({ sim, missions, done, threeD, basis }) {
     <button type="button" data-key="KeyP">Schirm</button>
     <button type="button" data-key="KeyU">Abdocken</button>
     <button type="button" data-key="KeyG">Tanken</button>
+    <button type="button" data-key="Digit6">Geben</button>
+    <button type="button" data-key="KeyC">Ziel</button>
+    <button type="button" data-key="Digit5">Steuern</button>
+    <button type="button" data-key="Digit4">Parken</button>
   </nav>`);
   const tools = html(`<div class="tools">
     <button type="button" data-open="builder">Raketenbau</button>
@@ -93,6 +98,12 @@ export function createPanels({ sim, missions, done, threeD, basis }) {
     show('KeyP', s.status === 'flying' && !s.chute && Boolean(air) && height < CHUTE.altitude && hasPart(s, 'chute'));
     show('KeyU', s.status === 'docked');
     show('KeyG', s.status === 'docked');
+    const near = target(system, s);
+    show('Digit6', s.status === 'docked' && Boolean(near?.craft));
+    show('KeyC', s.status !== 'docked' && targetIds(system, s).length > 1);
+    // A parked craft around another body can still be taken over.
+    show('Digit5', Boolean(near?.craft));
+    show('Digit4', !parkProblem(system, s));
     renderMission();
 
     node.hidden = !s.node;
@@ -105,26 +116,32 @@ export function createPanels({ sim, missions, done, threeD, basis }) {
       setText(node.querySelector('[data-value="t"]'), clock(Math.max(0, left)));
     }
 
-    const near = target(system, s);
-    station.hidden = !(near && near.distance < 100000 && s.status === 'flying');
+    station.hidden = !(near && (near.distance < 100000 || near.craft) && s.status !== 'docked' && s.status !== 'crashed');
     if (!station.hidden) {
-      if (now - approachAt > 1000) {
+      const flying = s.status === 'flying';
+      if (flying && (now - approachAt > 1000 || approach?.id !== near.id)) {
         approachAt = now;
-        const T = period(system.home.mu, s.r, s.v);
-        approach = closestApproach(system, s, propagate, Number.isFinite(T) ? T : 3600);
+        const T = period(system[s.body].mu, s.r, s.v);
+        approach = { id: near.id, ...closestApproach(system, s, Number.isFinite(T) ? T : 3600, near.id) };
       }
-      // Position of the station in the ship's own directions.
+      // Position of the target in the ship's own directions.
       const axes = basis(s);
       const offsets = axes.map(([label, axis]) => `${label} ${dot(near.offset, axis).toFixed(1)} m`).join(' · ');
-      setText(station.querySelector('p'), `Station: ${distance(near.distance)} · ${near.speed.toFixed(2)} m/s\n${offsets}\n` +
-        `Nächste Annäherung ${distance(approach.distance)} in ${clock(approach.t - s.time)}` +
-        (hasPart(s, 'port') ? '' : '\nOhne Kopplungsstutzen kein Andocken.') + (s.fine ? '\nFeindüsen aktiv' : ''));
+      const lines = [`${near.name}: ${distance(near.distance)} · ${near.speed.toFixed(2)} m/s`, offsets];
+      if (flying) lines.push(`Nächste Annäherung ${distance(approach.distance)} in ${clock(approach.t - s.time)}`);
+      if (!hasPart(s, 'port') || (near.craft && !hasPart(near.craft, 'port'))) lines.push('Ohne Kopplungsstutzen an beiden kein Andocken.');
+      if (s.fine) lines.push('Feindüsen aktiv');
+      setText(station.querySelector('p'), lines.join('\n'));
     }
 
     const notes = [];
     if (s.heat > 0.2) notes.push(`Hitze ${Math.round((100 * s.heat) / heatLimit(sim()))} %`);
     if (s.chute > 0) notes.push('Fallschirm offen');
-    if (s.status === 'docked') notes.push(`Angedockt · Stationstank ${Math.round(s.stationFuel)} kg`);
+    if (s.status === 'docked') {
+      notes.push(near.craft
+        ? `Angedockt an ${near.name} · Tank dort ${Math.round(near.craft.stages[0].fuel)} kg`
+        : `Angedockt · Stationstank ${Math.round(s.stationFuel)} kg`);
+    }
     extra.hidden = !notes.length;
     setText(extra, notes.join(' · '));
   }

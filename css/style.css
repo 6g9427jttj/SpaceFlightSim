@@ -73,7 +73,7 @@ dialog h2, dialog h3, dialog p { margin-bottom: 0.5rem; }
   .mission:not([open]) { width: max-content; max-width: calc(100% - 16px); }
   .node { left: 50%; right: auto; transform: translateX(-50%); top: auto; bottom: calc(var(--bottom) + 122px); z-index: 3; }
   .node button { height: 34px; min-width: 36px; }
-  .station { left: var(--left); top: calc(var(--top) + 270px); font-size: 11px; max-width: 70vw; }
+  .station { left: var(--left); top: auto; bottom: 190px; font-size: 11px; max-width: 70vw; }
   .warnings { bottom: auto; top: 52%; }
   .tools button { grid-column: span 1; }
   button, summary { font: inherit; font-size: 13px; color: #e8ecf4; min-width: 44px; height: 44px;

@@ -5,7 +5,8 @@ import { propagate } from '../core/orbit.js';
 import { createSim, tick, stage, cycleAssist, assistModes, effectiveWarp, limitWarp, thrusting,
   openChute, undock, transferFuel, WARPS } from '../core/sim.js';
 import { nodePreview } from '../core/node.js';
-import { target, stationState } from '../core/station.js';
+import { target, targetIds, targetState, cycleTarget, STATION } from '../core/station.js';
+import { park, switchTo, world } from '../core/fleet.js';
 import { designCatalog, checkDesign, STARTER, toCells } from '../core/design.js';
 import { completed } from '../core/missions.js';
 import { add, sub, scale } from '../core/vec.js';
@@ -77,8 +78,11 @@ export async function startGame(view) {
     reset();
     return true;
   }
+  // Parked craft, the station and the clock carry over to the next flight.
   function restart() {
+    const kept = world(sim.state);
     sim = fresh();
+    Object.assign(sim.state, kept);
     save(sim, slot('auto'));
     reset();
   }
@@ -96,6 +100,22 @@ export async function startGame(view) {
     KeyP: () => openChute(sim),
     KeyU: () => undock(sim),
     KeyG: () => transferFuel(sim),
+    KeyC: () => { const t = cycleTarget(sim.system, sim.state); if (t) say(`Ziel: ${t.name}`); },
+    Digit4: () => {
+      const craft = park(sim);
+      if (!craft) return;
+      restart();
+      say(`${craft.name} geparkt`);
+    },
+    Digit5: () => {
+      const id = target(sim.system, sim.state)?.id;
+      if (!id || id === STATION) return say('Zuerst ein geparktes Schiff als Ziel wählen');
+      if (switchTo(sim, id)) {
+        reset();
+        save(sim, slot('auto'));
+      }
+    },
+    Digit6: () => transferFuel(sim, 500, true),
     ...view.actions({ restart, restore: () => restoreFrom('auto') }),
   };
   const keys = createKeyboard(window, (code) => {
@@ -117,7 +137,18 @@ export async function startGame(view) {
       restart();
     },
   });
-  const options = createOptions({ actions: view.keyList, bindings, sound });
+  const options = createOptions({
+    actions: [...view.keyList, ['KeyC', 'Ziel wählen'], ['Digit4', 'Schiff parken'], ['Digit5', 'Ziel steuern'],
+      ['Digit6', 'Treibstoff geben']],
+    bindings, sound,
+    clearFleet() {
+      sim.state.fleet = [];
+      sim.state.craftCount = 0;
+      sim.state.selected = null;
+      if (sim.state.status === 'docked' && sim.state.dockedTo !== STATION) undock(sim);
+      save(sim, slot('auto'));
+    },
+  });
   panels.tools.addEventListener('click', (e) => {
     const open = e.target.closest('button')?.dataset.open;
     if (!open) return;
@@ -136,6 +167,26 @@ export async function startGame(view) {
     if (!near || near.distance > 20000) return;
     const room = Math.max(1, near.distance / (near.speed * 2 + 1));
     while (s.warpIndex > 0 && WARPS[s.warpIndex] > room) s.warpIndex--;
+  }
+
+  // Everything else in the world, placed for drawing.
+  function others(shown) {
+    const s = sim.state;
+    const aim = target(sim.system, s);
+    const all = [
+      { id: STATION, name: 'Station', body: 'home' },
+      ...s.fleet,
+    ];
+    return all.map((o) => {
+      const here = s.status === 'docked' && aim?.id === o.id;
+      const at = here ? { r: shown.r, v: s.v }
+        : o.id === STATION ? targetState(sim.system, { ...s, body: 'home' }, STATION, shown.time)
+          : targetState(sim.system, { ...s, body: o.body }, o.id, shown.time);
+      return {
+        id: o.id, name: o.name, body: o.body, r: at.r, v: at.v, stages: o.stages,
+        landed: o.status === 'landed', selected: aim?.id === o.id,
+      };
+    });
   }
 
   function frame(now) {
@@ -198,10 +249,7 @@ export async function startGame(view) {
     }
     // The prediction is refreshed 10 times a second; the first leg must start at the ship now.
     if (path[0]?.orbit.body === s.body && shown.body === s.body) path[0].state = { r: shown.r, v: s.v };
-    view.draw(sim, shown, path, {
-      preview,
-      station: s.status === 'docked' ? { r: shown.r, v: s.v } : stationState(sim.system, shown.time),
-    });
+    view.draw(sim, shown, path, { preview, others: others(shown) });
     hud(sim);
     requestAnimationFrame(frame);
   }

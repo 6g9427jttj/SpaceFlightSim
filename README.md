@@ -21,6 +21,7 @@ Ein Webserver ist nötig (ES-Module); nach dem ersten Laden läuft das Spiel auc
 | T | Lagehilfe: aus, halten, prograd, retrograd, Knoten, Ziel |
 | Pfeiltasten | Steuerdüsen |
 | B, P, U, G | Knoten, Fallschirm, Abdocken, Tanken |
+| C, 4, 5, 6 | Ziel wählen, Schiff parken, Ziel steuern, Treibstoff geben |
 | Leertaste | Stufe trennen |
 | , / . | Zeitraffer |
 | Mausrad, + / −, M | Zoom, Karte |
@@ -39,6 +40,7 @@ Beide Versionen zeigen auf Touch-Geräten Bildschirmtasten: Flugsteuerung unten,
 - [x] Acht Missionen mit Hinweisen
 - [x] Atmosphäre, Wiedereintrittshitze, Fallschirm (`P`)
 - [x] Station in 150 km: Rendezvous, Docking, Tanken (`G`), Abdocken (`U`)
+- [x] Eigene Schiffe parken (`4`, stabile Umlaufbahn oder Boden), ein weiteres starten und daran andocken: beide brauchen einen Kopplungsstutzen, Treibstoff fließt in beide Richtungen (`G`, `6`), die Steuerung lässt sich wechseln (`5`)
 - [x] Raketenbau auf einem Raster (7 × 16): Teile neben- und übereinander, mehrere Triebwerke je Stufe, eine Reihe mit Stufentrenner beendet eine Stufe, Delta-v und Schub/Gewicht je Stufe
 - [x] Ton, Gamepad, Tastenbelegung (unter „Optionen“)
 
