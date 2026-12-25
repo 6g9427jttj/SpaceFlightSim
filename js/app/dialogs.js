@@ -1,6 +1,6 @@
 // Ship builder and options.
 import { equipment } from '../core/power.js';
-import { checkDesign, designStats, toCells, rowsOf, GRID, STARTER } from '../core/design.js';
+import { checkDesign, designStats, toCells, rowsOf, GRID, STARTER, MOON_SHIP } from '../core/design.js';
 
 const element = (tag, props = {}, ...children) => {
   const node = Object.assign(document.createElement(tag), props);
@@ -97,6 +97,7 @@ export function createBuilder(catalog, { design, launch }) {
         button('▼', () => shift(0, -1), { ariaLabel: 'Nach unten schieben' }),
         button('▶', () => shift(1, 0), { ariaLabel: 'Nach rechts schieben' }),
         button('Standardrakete', () => { cells = [...STARTER]; render(); }),
+        button('Mondrakete', () => { cells = [...MOON_SHIP]; render(); }),
         button('Leeren', () => { cells = []; render(); })),
       element('div', { className: 'row' },
         button('Neuer Flug mit diesem Schiff', () => { dialog.close(); launch([...cells]); }, { disabled: problems.length > 0 }),

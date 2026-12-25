@@ -7,7 +7,7 @@ import { addNode, adjustNode, nodeToApsis, nodeVector, nodePreview } from '../js
 import { stationState, target, cycleTarget, craftState } from '../js/core/station.js';
 import { park, switchTo, world, parkProblem } from '../js/core/fleet.js';
 import { serialize, restore } from '../js/core/sim.js';
-import { checkDesign, toStages, toCells, layout, designStats, designCatalog, STARTER } from '../js/core/design.js';
+import { checkDesign, toStages, toCells, layout, designStats, designCatalog, STARTER, MOON_SHIP } from '../js/core/design.js';
 import { createStages } from '../js/core/vessel.js';
 import { SUN, updatePower, inSunlight, link } from '../js/core/power.js';
 import { bodyState } from '../js/core/bodies.js';
@@ -328,4 +328,14 @@ test('comms: ground coverage, range, line of sight and relays', () => {
   s.fleet = [{ id: 'craft1', name: 'Relais', body: 'moon', status: 'landed', charge: 100,
     r: add(scale(side, 1000000), scale(away, 200000)), v: vec(), t: 0, stages: [{ parts: ['pod', 'dish'] }] }];
   assert.deepEqual(link(sim), ['Relais']);
+});
+
+test('the moon rocket has more delta-v than the standard one and keeps its link at the moon', () => {
+  assert.deepEqual(checkDesign(catalog, MOON_SHIP), []);
+  const total = (d) => designStats(catalog, d).reduce((sum, st) => sum + st.deltaV, 0);
+  assert.ok(total(MOON_SHIP) > total(STARTER) + 150);
+  const sim = fresh(planar, designCatalog(catalog, MOON_SHIP));
+  const moonAt = bodyState(sim.system, 'moon', 0).r;
+  Object.assign(sim.state, { body: 'moon', r: scale(unit(moonAt), -260000) });
+  assert.ok(link(sim));
 });

@@ -35,6 +35,14 @@ export const STARTER = [
   { id: 'legs', x: CENTRE + 1, y: 9 },
 ];
 
+// One more small tank than the standard rocket, and a dish that reaches home from the moon.
+export const MOON_SHIP = [
+  ...column(['booster'], ['tankLarge', 2], ['tankLarge', 2], ['tankLarge', 2], ['decoupler'], ['vacuum'],
+    ['tankSmall'], ['tankSmall'], ['tankSmall'], ['shield'], ['pod'], ['chute']),
+  { id: 'legs', x: CENTRE + 1, y: 9 },
+  { id: 'dish', x: CENTRE - 1, y: 9 },
+];
+
 const known = (catalog, design) => Array.isArray(design) && design.every((c) => {
   const id = typeof c === 'string' ? c : c?.id;
   return Object.hasOwn(catalog.parts, id) && (typeof c === 'string' || (Number.isInteger(c.x) && Number.isInteger(c.y)));
