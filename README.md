@@ -78,5 +78,8 @@ Seit Dezember 2026 wird an der 3D-Version weitergebaut. Zusätzlich zur 2D-Versi
 - [x] 3D-Baukasten: Teile ziehen, einrasten, einschieben, spiegeln, als Modul verschieben, rückgängig
 - [x] Neue Teilemodelle und Station
 - [x] Sparsameres Zeichnen
+- [x] Haupttriebwerk, Düsengastank und Raketenspitze (auch in 2D)
+- [x] Entwürfe unter eigenem Namen speichern („Meine Schiffe“, auch in 2D)
+- [x] Sichtbare Stufentrennung, Startplatz, Sonne, Atmosphärensaum, Abgasrauch
 
 Was davon wo steht und wie es nach 2D übernommen werden kann: [docs/features.md](docs/features.md).

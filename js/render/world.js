@@ -181,6 +181,9 @@ export function createRenderer(canvas, catalog) {
       }
       else if (id === 'booster') trapezoid(2.4, 1.2, '#596070');
       else if (id === 'vacuum') trapezoid(1.8, 0.8, '#596070');
+      else if (id === 'heavy') trapezoid(3.1, 1.8, '#4a5163');
+      else if (id === 'nose') trapezoid(2.4, 0.15, '#d9534f');
+      else if (id === 'gasTank') box(2.6, '#c99a3f');
       else if (id === 'pod') trapezoid(CELL_WIDTH, 1.6, '#ff9f43');
       else if (id === 'chute') trapezoid(1.6, 0.4, '#d9534f');
       else if (id === 'shield') box(3.4, '#8a5a2b');

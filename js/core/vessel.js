@@ -18,6 +18,11 @@ export function createStages(catalog) {
   });
 }
 
+// Thruster gas a ship can carry, as speed change: a small built-in supply plus tanks.
+export const GAS = 200;
+export const gasCapacity = (parts, stages) =>
+  stages.reduce((sum, s) => s.parts.reduce((n, id) => n + (parts[id].gas ?? 0), sum), GAS);
+
 export const totalMass = (stages) => stages.reduce((m, s) => m + s.dry + s.fuel, 0);
 
 // Rocket equation per stage, lowest (active) stage first.

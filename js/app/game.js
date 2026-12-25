@@ -18,6 +18,7 @@ import { createPanels } from './panels.js';
 import { createBuilder, createOptions } from './dialogs.js';
 import { createMenu, createMissionLog, createFleet } from './screens.js';
 import { apply as applySettings } from './settings.js';
+import { createLibrary } from './library.js';
 import { createBindings } from './bindings.js';
 import { createSound } from './sound.js';
 import { createGamepad } from './gamepad.js';
@@ -138,6 +139,7 @@ export async function startGame(view) {
 
   const builder = (view.createBuilder ?? createBuilder)(catalog, {
     design: () => design,
+    library: createLibrary(catalog, `spaceflightsim.${prefix}ships`),
     launch(parts) {
       design = parts;
       write(designKey, design);

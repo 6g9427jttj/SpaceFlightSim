@@ -10,7 +10,7 @@ import { partPieces, legsAround, merge, partMaterial } from './models.js';
 const EMPTY_ROW = 1.6;
 const number = (n) => Math.round(n).toLocaleString('de-DE');
 
-export function createBuilder(catalog, { design, launch }) {
+export function createBuilder(catalog, { design, launch, library }) {
   const canvas = element('canvas', { className: 'stage3d' });
   canvas.setAttribute('aria-label', 'Bauplatz: Teile ziehen, leere Fläche ziehen zum Drehen und Verschieben');
   const info = element('div', { className: 'info', role: 'status' });
@@ -447,7 +447,7 @@ export function createBuilder(catalog, { design, launch }) {
     const p = catalog.parts[id];
     return [`${p.name}: ${number(p.dry)} kg`,
       p.fuel && `${number(p.fuel)} kg Treibstoff`, p.thrust && `${number(p.thrust / 1000)} kN, Isp ${p.isp} s`,
-      p.solar && `+${p.solar} Strom/s`, p.battery && `Akku ${p.battery}`, p.range && `Funk ${number(p.range / 1000)} km`,
+      p.gas && `+${p.gas} m/s Düsengas`, p.streamlined && 'weniger Luftwiderstand', p.solar && `+${p.solar} Strom/s`, p.battery && `Akku ${p.battery}`, p.range && `Funk ${number(p.range / 1000)} km`,
     ].filter(Boolean).join(' · ');
   }
 
@@ -493,7 +493,8 @@ export function createBuilder(catalog, { design, launch }) {
     button('Zentrieren', () => { view.yaw = 0.35; frameShip(); }),
     button('Standard', () => load(STARTER)),
     button('Mond', () => load(MOON_SHIP)),
-    button('Leeren', () => load([])));
+    button('Leeren', () => load([])),
+    button('Meine Schiffe', () => library.open(() => cells, load)));
   actions.append(removeButton, launchButton, button('Schließen', () => dialog.close()));
 
   dialog.addEventListener('keydown', (e) => {

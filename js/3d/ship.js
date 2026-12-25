@@ -50,8 +50,10 @@ export function createShip(catalog) {
   function build(stages) {
     const parts = layout(catalog, stages);
     height = layoutHeight(parts);
-    pieces = parts.filter((p) => p.id !== 'legs')
-      .map(({ id, x, y, h }) => ({ pieces: partPieces(id, h, Math.sign(x)), x, y }));
+    // layout() lists the parts stage by stage, lowest first.
+    const stageOf = stages.every((s) => s.cells) ? stages.flatMap((s, i) => s.cells.map(() => i)) : [];
+    pieces = parts.map(({ id, x, y, h }, i) => ({ id, pieces: partPieces(id, h || 0, Math.sign(x)), x, y, stage: stageOf[i] ?? 0 }))
+      .filter((p) => p.id !== 'legs');
     if (parts.some((p) => p.id === 'legs')) {
       const low = parts.filter((p) => p.y < 0.1 && p.id !== 'legs').map((p) => p.x);
       pieces.push({ pieces: legsAround(low), x: 0, y: 0 });
@@ -66,7 +68,7 @@ export function createShip(catalog) {
     for (const e of engines.filter((p) => p.y < lowest + 0.1)) {
       const flame = new THREE.Group();
       flame.position.set(e.x, e.y + 0.1, 0);
-      flame.userData.width = e.id === 'booster' ? 0.95 : 0.7;
+      flame.userData.width = { heavy: 1.35, booster: 0.95 }[e.id] ?? 0.7;
       flame.add(new THREE.Mesh(cone, outer), new THREE.Mesh(cone, inner));
       flames.add(flame);
     }

@@ -2,7 +2,7 @@
 import { vec, len, unit, scale, sub, polar, angleOf } from './vec.js';
 import { frame3 } from './orbit3.js';
 import { equipment } from './power.js';
-import { GAS } from './sim.js';
+import { gasCapacity } from './vessel.js';
 import { craftState, findCraft, target, targetState, STATION } from './station.js';
 
 export const MAX_FLEET = 8;
@@ -73,7 +73,7 @@ export function switchTo(sim, id) {
   // Docked to it: only the seat changes.
   if (s.status === 'docked' && s.dockedTo === id) {
     if (!s.name) s.name = `Schiff ${++s.craftCount}`;
-    craft.gas ??= GAS;
+    craft.gas ??= gasCapacity(sim.parts, craft.stages);
     craft.ablator ??= 1;
     swap(s, craft, ['stages', 'name', 'charge', 'gas', 'ablator']);
     s.message = `Steuerung: ${s.name}`;
@@ -94,7 +94,7 @@ export function switchTo(sim, id) {
   const gear = equipment(sim.parts, craft.stages);
   const charge = Math.min(gear.battery, (craft.charge ?? gear.battery) + gear.solar * 0.5 * (s.time - craft.t));
   Object.assign(s, {
-    charge, gas: craft.gas ?? GAS, heat: 0, ablator: craft.ablator ?? 1, name: craft.name, craftId: craft.id, body: craft.body, r: at.r, v: at.v, stages: craft.stages,
+    charge, gas: craft.gas ?? gasCapacity(sim.parts, craft.stages), heat: 0, ablator: craft.ablator ?? 1, name: craft.name, craftId: craft.id, body: craft.body, r: at.r, v: at.v, stages: craft.stages,
     status: craft.status === 'landed' ? 'landed' : 'flying', flown: true, peak: craft.peak,
     visitedMoon: craft.visitedMoon, orbit: null, node: null, throttle: 0, chute: 0,
     warpIndex: 0, rcs: vec(), inAir: false, selected: null, dockedTo: null, assist: 'hold',

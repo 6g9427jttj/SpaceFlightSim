@@ -424,3 +424,20 @@ test('lining up planes keeps a retrograde orbit retrograde', () => {
   assert.ok(nodeToPlane(sim.system, s, moonNormal(sim.system)));
   assert.ok(len(nodeVector(sim.system, s)) < 300);
 });
+
+test('new parts: more gas, less drag, and a heavy engine lifts more', () => {
+  const plain = fresh(), s = plain.state;
+  assert.equal(s.gas, 200);
+  const tanks = { ...catalog, starterRocket: [['pod', 'gasTank', 'gasTank', 'tankSmall', 'heavy']] };
+  assert.equal(fresh(planar, tanks).state.gas, 600);
+  const speed = (list) => {
+    const sim = fresh(planar, { ...catalog, starterRocket: [list] });
+    Object.assign(sim.state, { status: 'flying', r: vec(0, R + 1000), v: vec(300, 0) });
+    for (let i = 0; i < 1200; i++) tick(sim);
+    return len(sim.state.v);
+  };
+  assert.ok(speed(['nose', 'pod', 'tankSmall']) > speed(['chute', 'pod', 'tankSmall']) + 1);
+  const big = [{ id: 'heavy', x: 3, y: 0 }, { id: 'tankLarge', x: 3, y: 1 }, { id: 'pod', x: 3, y: 3 }, { id: 'nose', x: 3, y: 4 }];
+  assert.deepEqual(checkDesign(catalog, big), []);
+  assert.ok(designStats(catalog, big)[0].twr > 5);
+});

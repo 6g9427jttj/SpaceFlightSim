@@ -13,6 +13,10 @@ Diese Datei beschreibt, was das Spiel kann, wo die Regeln stehen und was noch fe
 | Mondbahn um 6° geneigt | `inclination` in `data/bodies.json`, `tiltedMoon` in `core/attitude3d.js` | Bahnring in `3d/scene.js` | Bleibt flach | Nicht übertragbar, 2D ist eben |
 | Bahnebene angleichen: Knopf im Knotenfenster, Anzeige „☾x°“ hinter der Bahnneigung | `nodeToPlane`, `planeAngle` in `core/node.js` | `app/panels.js`, `3d/main.js` | Nicht nötig, 2D ist eben | – |
 | Düsengas: 200 m/s, an der Station aufgefüllt | `GAS` in `core/sim.js` | HUD-Zeile „Düsengas“ | Wirkt ebenso | – |
+| Neue Teile: Haupttriebwerk, Düsengastank, Raketenspitze | `data/parts.json`, `gasCapacity` in `core/vessel.js` | `3d/models.js` | Vollständig, mit einfacher Zeichnung | – |
+| Meine Schiffe (bis 20 benannte Entwürfe) | `app/library.js` | gemeinsam | Vollständig | – |
+| Abgeworfene Stufe treibt davon | – | `createDiscard` in `3d/explosion.js` | Fehlt | Teile der untersten Stufe weiterzeichnen und zurückfallen lassen |
+| Startplatz, Sonne, Atmosphärensaum, Abgasrauch | – | `3d/scenery.js` | Fehlt | Eigene 2D-Grafik |
 | Kollision mit Station oder Schiff | `CRASH` in `core/sim.js`: näher als 4 m und schneller als 4 m/s | wie oben | Regel wirkt, ohne Effekt | wie oben |
 | Hitzeschild, Verschleiß, Verlust von Außenteilen | `HEAT`, `shieldCover`, `burnOff` in `core/sim.js` | Glühen und Plasmaschweif in `3d/ship.js` | Regeln und Anzeige wirken, altes Glühen | Schweif gegen die Flugrichtung zeichnen |
 | Baukasten mit Ziehen und Einrasten | `core/assembly.js` | `3d/builder.js` | Rasterbaukasten `app/dialogs.js` | `assembly.js` wiederverwenden; nur Zeigen und Treffererkennung in 2D schreiben |

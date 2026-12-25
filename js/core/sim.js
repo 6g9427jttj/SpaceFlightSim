@@ -3,7 +3,7 @@ import { vec, add, sub, scale, len, dot, unit, polar, angleOf, wrapAngle } from 
 import { createSystem } from './bodies.js';
 import { propagate } from './orbit.js';
 import { findEvent, switchBody } from './coast.js';
-import { createStages, totalMass, G0 } from './vessel.js';
+import { createStages, totalMass, gasCapacity, GAS, G0 } from './vessel.js';
 import { STEP } from './loop.js';
 import { nodeVector, trackBurn } from './node.js';
 import { target, targetState, canDock, hasPart, STATION } from './station.js';
@@ -18,7 +18,7 @@ export const LIMITS = { vertical: 5, sideways: 2, tilt: (10 * Math.PI) / 180 };
 export const ASSIST = ['off', 'hold', 'prograde', 'retrograde'];
 export const RCS = 2; // m/s²; thrusters run on their own gas, not on engine fuel
 export const FINE_RCS = 0.2; // close to the station
-export const GAS = 200; // m/s of thruster speed change in the tanks
+export { GAS };
 export const CHUTE = { altitude: 5000, speed: 250, area: 5000, seconds: 5 };
 const BODY_DRAG = 3; // drag area of the bare ship, m²
 // Heat is a single number: 1 destroys a bare ship, the shield raises that to 5.
@@ -70,6 +70,7 @@ export function createSim(bodies, catalog, attitude = planar) {
   };
   attitude.init?.(state);
   state.charge = equipment(catalog.parts, state.stages).battery;
+  state.gas = gasCapacity(catalog.parts, state.stages);
   return { system, state, attitude, parts: catalog.parts };
 }
 
@@ -89,6 +90,7 @@ export function stage(sim) {
   const s = sim.state;
   if (s.status !== 'flying' || s.stages.length < 2) return false;
   s.stages.shift();
+  s.gas = Math.min(s.gas, gasCapacity(sim.parts, s.stages));
   return true;
 }
 
@@ -265,7 +267,9 @@ function integrate(sim, dt) {
   const air = body.atmosphere;
   const height = len(s.r) - body.radius;
   const density = air && height < air.top ? air.density * Math.exp(-Math.max(0, height) / air.scale) : 0;
-  const area = BODY_DRAG + CHUTE.area * s.chute * s.chute;
+  // A pointed tip lets the air slip past.
+  const shape = s.stages.some((st) => st.parts.some((id) => sim.parts[id].streamlined)) ? 0.6 : 1;
+  const area = BODY_DRAG * shape + CHUTE.area * s.chute * s.chute;
   const accel = (r, m, v) => {
     let a = add(gravity(body.mu, r), scale(thrust, 1 / m));
     if (density) a = add(a, scale(v, -(0.5 * density * len(v) * area) / m));
@@ -425,7 +429,7 @@ function advance(sim) {
   if (s.status === 'docked') {
     s.time += STEP * effectiveWarp(s);
     Object.assign(s, targetState(sim.system, s, s.dockedTo ?? STATION));
-    if ((s.dockedTo ?? STATION) === STATION) s.gas = GAS;
+    if ((s.dockedTo ?? STATION) === STATION) s.gas = gasCapacity(sim.parts, s.stages);
     return;
   }
 

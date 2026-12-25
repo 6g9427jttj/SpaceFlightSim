@@ -157,3 +157,6 @@ dialog.builder3d[open] { display: flex; flex-direction: column; }
   .builder3d .card { height: 62px; flex-basis: 64px; }
   .builder3d .card img { width: 34px; height: 34px; }
 }
+.naming { margin-bottom: 0.5rem; }
+.naming input { flex: 1; min-width: 0; font: inherit; padding: 4px 8px; color: inherit; background: #131b33;
+  border: 1px solid rgb(255 255 255 / 18%); border-radius: 6px; user-select: text; -webkit-user-select: text; }

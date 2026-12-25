@@ -6,7 +6,8 @@ import { bodyState } from '../core/bodies.js';
 import { frame3 } from '../core/orbit3.js';
 import { createPlanet } from './planet.js';
 import { createShip, createStation } from './ship.js';
-import { createExplosion } from './explosion.js';
+import { createExplosion, createDiscard } from './explosion.js';
+import { createLaunchSite, createSun, createHalo, createSmoke } from './scenery.js';
 import { attachGestures } from '../input/gestures.js';
 
 export const VIEWS = ['chase', 'cockpit', 'map'];
@@ -29,7 +30,15 @@ export function createScene(canvas, system, catalog) {
   const ship = createShip(catalog);
   const station = createStation();
   const explosion = createExplosion();
-  scene.add(home.mesh, moon.mesh, ship.group, station, explosion.group);
+  const discard = createDiscard();
+  const site = createLaunchSite();
+  const sunSprite = createSun(sunDirection);
+  const halo = createHalo(system.home.radius, system.home.atmosphere.top * 0.6, sunDirection);
+  const smoke = createSmoke();
+  ship.group.add(discard.group);
+  scene.add(home.mesh, moon.mesh, ship.group, station, explosion.group, site, sunSprite, halo.mesh, smoke.group);
+  let flown = null, stageCount = 0; // to notice a separation
+  const nozzle = new THREE.Vector3(), back = new THREE.Vector3();
   let exploded = null; // the impact being shown
   let drawnAt = performance.now();
   // The first frames after start are often slow; the picture is only coarsened if it stays so.
@@ -223,7 +232,14 @@ export function createScene(canvas, system, catalog) {
     home.update(relative(vec()));
     moon.update(relative(moonAt));
 
+    // One stage fewer on the same ship: the lower one has just been dropped.
+    if (state.stages === flown && state.stages.length === stageCount - 1) {
+      discard.start(ship.pieces.filter((p) => p.stage === 0));
+    } else if (state.stages !== flown) discard.clear();
+    flown = state.stages;
+    stageCount = state.stages.length;
     ship.update({ ...state, q: shown.q });
+    discard.update(elapsed);
     // Ports meet the nose of the ship being flown.
     stationDot.visible = false;
     station.visible = false;
@@ -285,6 +301,28 @@ export function createScene(canvas, system, catalog) {
     const sky = Math.max(0, 1 - height / 40000);
     renderer.setClearColor(skyColor.copy(space).lerp(air, sky));
     starMaterial.opacity = 1 - sky;
+
+    // Scenery.
+    toThree(sunSprite.position, sunSprite.userData.offset);
+    const above = len(shown.r) - system.home.radius;
+    const far = shown.body !== 'home' || view === 'map' || above > 15000;
+    halo.update(relative(vec()), far ? 1 - sky * 0.9 : 0);
+    const pad = vec(0, system.home.radius, 0);
+    site.visible = view !== 'map' && len(sub(pad, eye)) < 20000;
+    if (site.visible) toThree(site.position, relative(pad));
+    const inAir = shown.body === 'home' && view !== 'map';
+    if (!inAir) smoke.clear();
+    else {
+      back.set(0, -1, 0).applyQuaternion(ship.group.quaternion);
+      smoke.update(elapsed, {
+        burn: state.status !== 'crashed' && state.stages[0].fuel > 0 && state.status !== 'docked' ? state.throttle : 0,
+        nozzle: toThree(nozzle, shipAt),
+        back,
+        ground: above < 30,
+        height: above,
+        eye,
+      });
+    }
 
     // Orbit lines and markers.
     [...lines, ...planned].forEach((l) => { l.visible = false; });

@@ -19,8 +19,8 @@ function piece(geometry, hex, { at = [0, 0, 0], turn = [0, 0, 0] } = {}) {
   return { position, normal, color };
 }
 
-const box = (w, h, d, hex, at, turn) => piece(new THREE.BoxGeometry(w, h, d), hex, { at, turn });
-const tube = (top, bottom, h, hex, at, turn, sides = 24) =>
+export const box = (w, h, d, hex, at, turn) => piece(new THREE.BoxGeometry(w, h, d), hex, { at, turn });
+export const tube = (top, bottom, h, hex, at, turn, sides = 24) =>
   piece(new THREE.CylinderGeometry(top, bottom, h, sides), hex, { at, turn });
 const ball = (r, hex, at) => piece(new THREE.SphereGeometry(r, 12, 8), hex, { at });
 const ring = (r, thick, hex, y) => piece(new THREE.TorusGeometry(r, thick, 8, 32), hex, { at: [0, y, 0], turn: [Math.PI / 2, 0, 0] });
@@ -32,7 +32,7 @@ function revolve(profile, sides = 32, options) {
 }
 
 // A rod between two points.
-function rod(from, to, radius, hex) {
+export function rod(from, to, radius, hex) {
   const a = new THREE.Vector3(...from), b = new THREE.Vector3(...to);
   const g = new THREE.CylinderGeometry(radius, radius, a.distanceTo(b), 8);
   g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()));
@@ -63,6 +63,30 @@ const MODELS = {
     ring(1.15, 0.05, METAL, 0.02),
     ring(0.86, 0.04, METAL, h * 0.25),
     ...around(4, (a) => [rod([Math.cos(a) * 0.95, h - 0.3, Math.sin(a) * 0.95], [Math.cos(a) * 0.55, h - 0.9, Math.sin(a) * 0.55], 0.08, GOLD)], Math.PI / 4),
+  ],
+  heavy: (h) => [
+    ...revolve([[0, h], [1.45, h, DARK], [1.45, h - 0.4, DARK], [0.9, h - 0.55, METAL]]),
+    ...around(4, (a) => {
+      const at = [Math.cos(a) * 0.68, 0, Math.sin(a) * 0.68];
+      return [
+        ...revolve([[0.22, h - 0.45], [0.3, h - 0.75, 0x7b859c], [0.62, 0, 0x6b7385]], 20, { at }),
+        ...revolve([[0.56, 0.03], [0.18, h - 0.7, 0x1b1e27]], 20, { at }),
+      ];
+    }, Math.PI / 4),
+    ...around(8, (a) => [rod([Math.cos(a) * 1.3, h - 0.4, Math.sin(a) * 1.3], [Math.cos(a) * 0.5, h - 0.9, Math.sin(a) * 0.5], 0.07, GOLD)]),
+    ring(1.45, 0.06, METAL, h - 0.2),
+  ],
+  nose: (h) => [
+    ...revolve([[0, 0], [1.2, 0, DARK], [1.18, 0.1, WHITE], [1.0, h * 0.35, WHITE], [0.7, h * 0.65, 0xd9534f], [0.35, h * 0.88, 0xd9534f], [0, h, 0xd9534f]]),
+    ring(1.19, 0.04, METAL, 0.1),
+  ],
+  gasTank: (h) => [
+    ...revolve([[0, 0], [1.18, 0, DARK], [1.18, 0.08, DARK], [0.6, 0.08, DARK], [0.6, h, DARK], [0, h, DARK]]),
+    ring(1.14, 0.05, METAL, h - 0.04),
+    ...around(6, (a) => [
+      ball(Math.min(0.32, h * 0.48), GOLD, [Math.cos(a) * 0.86, h / 2, Math.sin(a) * 0.86]),
+      rod([Math.cos(a) * 1.14, 0.05, Math.sin(a) * 1.14], [Math.cos(a) * 1.14, h - 0.05, Math.sin(a) * 1.14], 0.04, METAL),
+    ]),
   ],
   vacuum: (h) => [
     ...revolve([[0, h], [1.2, h, DARK], [1.2, h - 0.1, DARK], [0.35, h - 0.15, DARK], [0.3, h - 0.4, GOLD]]),

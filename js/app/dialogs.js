@@ -21,13 +21,14 @@ const TILES = {
   pod: ['Kapsel', '#ff9f43'], tankSmall: ['Tank', '#e8ecf4'], tankLarge: ['Groß-tank', '#c4ccda'],
   booster: ['Boost', '#596070'], vacuum: ['Vak', '#7a8296'], decoupler: ['Trenn', '#333a48'],
   legs: ['Beine', '#9aa3b5'], chute: ['Schirm', '#d9534f'], shield: ['Schild', '#8a5a2b'], port: ['Port', '#8fd3ff'],
+  heavy: ['Haupt', '#4a5163'], nose: ['Spitze', '#d9534f'], gasTank: ['Gas', '#c99a3f'],
   solar: ['Solar', '#2b5c9e'], battery: ['Akku', '#6bbf7a'], antenna: ['Ant.', '#c4ccda'], dish: ['Schüssel', '#c4ccda'],
 };
-const DARK = new Set(['booster', 'vacuum', 'decoupler', 'chute', 'shield', 'solar']);
+const DARK = new Set(['heavy', 'nose', 'booster', 'vacuum', 'decoupler', 'chute', 'shield', 'solar']);
 
 const gearText = (g) => `Batterie ${g.battery} · Solar ${g.solar.toFixed(2)}/s · Funk ${Math.round(g.range / 1000).toLocaleString('de-DE')} km`;
 
-export function createBuilder(catalog, { design, launch }) {
+export function createBuilder(catalog, { design, launch, library }) {
   const dialog = element('dialog', { className: 'sheetbox' });
   document.body.append(dialog);
   let cells = [], selected = 'tankSmall', note = '';
@@ -105,7 +106,8 @@ export function createBuilder(catalog, { design, launch }) {
         button('▶', () => shift(1, 0), { ariaLabel: 'Nach rechts schieben' }),
         button('Standardrakete', () => { cells = [...STARTER]; render(); }),
         button('Mondrakete', () => { cells = [...MOON_SHIP]; render(); }),
-        button('Leeren', () => { cells = []; render(); })),
+        button('Leeren', () => { cells = []; render(); }),
+        button('Meine Schiffe', () => library.open(() => cells, (list) => { cells = list; render(); }))),
       element('div', { className: 'row' },
         button('Neuer Flug mit diesem Schiff', () => { dialog.close(); launch([...cells]); }, { disabled: problems.length > 0 }),
         button('Schließen', () => dialog.close())),

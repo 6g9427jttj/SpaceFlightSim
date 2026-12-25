@@ -4,6 +4,7 @@
     "tankSmall": {"name": "Kleiner Tank", "dry": 250, "fuel": 2000, "h": 1.6},
     "tankLarge": {"name": "Großer Tank", "dry": 1000, "fuel": 8000, "h": 3, "rows": 2},
     "booster": {"name": "Booster-Triebwerk", "dry": 2000, "thrust": 450000, "isp": 290, "h": 1.4},
+    "heavy": {"name": "Haupttriebwerk", "dry": 4000, "thrust": 1000000, "isp": 280, "h": 2},
     "vacuum": {"name": "Vakuum-Triebwerk", "dry": 500, "thrust": 60000, "isp": 345, "h": 1},
     "decoupler": {"name": "Stufentrenner", "dry": 50, "h": 0.3},
     "legs": {"name": "Landebeine", "dry": 100, "h": 0},
@@ -13,7 +14,9 @@
     "solar": {"name": "Solarzellen", "dry": 40, "h": 0, "solar": 0.4},
     "battery": {"name": "Batterie", "dry": 100, "h": 0.6, "battery": 1000},
     "antenna": {"name": "Antenne", "dry": 30, "h": 0, "range": 8000000},
-    "dish": {"name": "Parabolantenne", "dry": 150, "h": 0, "range": 40000000}
+    "dish": {"name": "Parabolantenne", "dry": 150, "h": 0, "range": 40000000},
+    "nose": {"name": "Raketenspitze", "dry": 60, "h": 1.4, "streamlined": true},
+    "gasTank": {"name": "Düsengastank", "dry": 120, "h": 0.6, "gas": 200}
   },
   "starterRocket": [["booster", "tankLarge", "tankLarge", "tankLarge", "decoupler"], ["pod", "vacuum", "tankSmall", "tankSmall", "legs", "chute", "shield"]]
 }

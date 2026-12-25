@@ -125,3 +125,45 @@ export function createExplosion() {
 
   return { group, start, update, clear, get active() { return group.visible; } };
 }
+
+// A stage that has just been let go: it drifts back from the ship, tumbling slowly.
+// Positions are in the ship's frame, so it travels along with the ship.
+export function createDiscard() {
+  const group = new THREE.Group();
+  const material = partMaterial();
+  let mesh = null, age = 0;
+
+  function clear() {
+    if (mesh) {
+      group.remove(mesh);
+      mesh.geometry.dispose();
+      mesh = null;
+    }
+  }
+
+  // pieces: the parts of the stage, at their places in the ship before separation.
+  function start(pieces) {
+    clear();
+    const geometry = merge(pieces);
+    geometry.computeBoundingBox();
+    const { min, max } = geometry.boundingBox;
+    geometry.translate(0, -(min.y + max.y) / 2, 0);
+    mesh = new THREE.Mesh(geometry, material);
+    // The stage was directly below what is left.
+    mesh.userData.from = -(max.y - min.y) / 2;
+    mesh.position.y = mesh.userData.from;
+    group.add(mesh);
+    age = 0;
+  }
+
+  function update(seconds) {
+    if (!mesh) return;
+    age += Math.min(0.05, seconds);
+    if (age > 20 || reducedMotion() && age > 1) return clear();
+    mesh.position.y = mesh.userData.from - 0.3 - age * 2.5 - age * age * 0.3;
+    mesh.position.x = age * 0.25;
+    mesh.rotation.z = reducedMotion() ? 0 : age * 0.12;
+  }
+
+  return { group, start, update, clear };
+}

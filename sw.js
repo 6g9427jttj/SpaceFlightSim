@@ -1,13 +1,13 @@
 // Offline play: serve from the cache, refresh it in the background.
-const CACHE = 'spaceflightsim-v14';
+const CACHE = 'spaceflightsim-v16';
 const FILES = [
   './', 'index.html', '3d.html', 'css/style.css', 'data/bodies.json', 'data/parts.json', 'data/missions.json',
   'js/main.js',
-  'js/app/game.js', 'js/app/panels.js', 'js/app/dialogs.js', 'js/app/screens.js', 'js/app/settings.js', 'js/app/bindings.js', 'js/app/sound.js', 'js/app/gamepad.js',
+  'js/app/game.js', 'js/app/panels.js', 'js/app/dialogs.js', 'js/app/library.js', 'js/app/screens.js', 'js/app/settings.js', 'js/app/bindings.js', 'js/app/sound.js', 'js/app/gamepad.js',
   'js/core/vec.js', 'js/core/loop.js', 'js/core/bodies.js', 'js/core/orbit.js',
   'js/core/coast.js', 'js/core/vessel.js', 'js/core/sim.js',
   'js/core/quat.js', 'js/core/node.js', 'js/core/station.js', 'js/core/fleet.js', 'js/core/power.js', 'js/core/design.js', 'js/core/missions.js', 'js/core/attitude3d.js', 'js/core/orbit3.js',
-  'js/3d/main.js', 'js/3d/scene.js', 'js/3d/planet.js', 'js/3d/ship.js', 'js/3d/navball.js', 'js/3d/models.js', 'js/3d/explosion.js', 'js/3d/builder.js', 'js/core/assembly.js',
+  'js/3d/main.js', 'js/3d/scene.js', 'js/3d/planet.js', 'js/3d/ship.js', 'js/3d/navball.js', 'js/3d/models.js', 'js/3d/explosion.js', 'js/3d/scenery.js', 'js/3d/builder.js', 'js/core/assembly.js',
   'vendor/three/three.min.js',
   'js/render/world.js', 'js/input/keyboard.js', 'js/input/touch.js', 'js/input/gestures.js', 'js/ui/hud.js', 'js/storage/saves.js',
 ];
