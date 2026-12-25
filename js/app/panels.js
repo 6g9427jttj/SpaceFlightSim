@@ -1,11 +1,12 @@
 // Panels that both versions share: context actions, maneuver node, missions, station.
-import { nodeVector, adjustNode, nodeToApsis, addNode } from '../core/node.js';
+import { nodeVector, adjustNode, nodeToApsis, nodeToPlane, planeAngle, addNode } from '../core/node.js';
+import { moonNormal } from '../core/bodies.js';
 import { target, targetIds, closestApproach, hasPart, DOCK } from '../core/station.js';
 import { parkProblem } from '../core/fleet.js';
 import { link, powered } from '../core/power.js';
 import { heatLimit, shieldCover, CHUTE } from '../core/sim.js';
 import { period } from '../core/orbit.js';
-import { len, dot, sub, unit } from '../core/vec.js';
+import { len, dot, sub, unit, cross3 } from '../core/vec.js';
 import { distance } from '../ui/hud.js';
 
 const html = (markup) => {
@@ -13,6 +14,13 @@ const html = (markup) => {
   box.innerHTML = markup.trim();
   return box.content.firstElementChild;
 };
+// Normal of the plane to line up with, around the body the ship is at.
+function planeOf(system, s, kind) {
+  if (kind === 'moon') return s.body === 'home' ? moonNormal(system) : null;
+  const near = target(system, s);
+  if (!near || near.craft?.status === 'landed' || s.status !== 'flying') return null;
+  return unit(cross3(near.at.r, near.at.v));
+}
 const NO_LINK = 'Keine Funkverbindung: Manöver können nicht geplant werden';
 const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 
@@ -51,7 +59,8 @@ export function createPanels({ sim, missions, done, threeD, basis }) {
     <div class="adjust"><span>Zeit</span><button type="button" data-adjust="t:-10">−</button><output data-value="t"></output>
       <button type="button" data-adjust="t:10">+</button></div>
     <div class="row"><button type="button" data-step>Schritt 10</button><button type="button" data-apsis="apo">zur Ap</button>
-      <button type="button" data-apsis="peri">zur Pe</button><button type="button" data-delete>Löschen</button></div>
+      <button type="button" data-apsis="peri">zur Pe</button>
+      <button type="button" data-plane="moon">zur Mondebene</button><button type="button" data-plane="target">zur Zielebene</button><button type="button" data-delete>Löschen</button></div>
   </section>`);
   document.body.append(node);
   let step = 10;
@@ -69,6 +78,10 @@ export function createPanels({ sim, missions, done, threeD, basis }) {
       step = step === 100 ? 1 : step * 10;
       b.textContent = `Schritt ${step}`;
     } else if (b.dataset.apsis) nodeToApsis(system, state, b.dataset.apsis);
+    else if (b.dataset.plane) {
+      const normal = planeOf(system, state, b.dataset.plane);
+      if (!normal || !nodeToPlane(system, state, normal)) state.message = 'Die Bahn liegt schon in dieser Ebene';
+    }
     else state.node = null;
     b.blur();
   });
@@ -119,6 +132,10 @@ export function createPanels({ sim, missions, done, threeD, basis }) {
         (left >= 0 ? `in ${clock(left)}` : `seit ${clock(-left)}`));
       for (const f of rows) setText(node.querySelector(`[data-value="${f}"]`), `${Math.round(s.node.dv[f])} m/s`);
       setText(node.querySelector('[data-value="t"]'), clock(Math.max(0, left)));
+      for (const kind of ['moon', 'target']) {
+        const normal = threeD && planeOf(system, s, kind);
+        node.querySelector(`[data-plane="${kind}"]`).hidden = !normal || planeAngle(s, normal) < 0.002;
+      }
     }
 
     station.hidden = !(near && (near.distance < 100000 || near.craft) && s.status !== 'docked' && s.status !== 'crashed');

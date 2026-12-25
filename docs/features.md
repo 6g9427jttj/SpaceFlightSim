@@ -11,6 +11,7 @@ Diese Datei beschreibt, was das Spiel kann, wo die Regeln stehen und was noch fe
 | Explosion beim Aufprall | `state.impact = { speed, cause }` in `core/sim.js` | `3d/explosion.js` | Nur Meldung | In `render/world.js` auf `impact` reagieren: Feuerball und Trümmer aus den Teilen von `layout()` |
 | Explosionsgeräusch | `boom()` in `app/sound.js` | gemeinsam | Wirkt | – |
 | Mondbahn um 6° geneigt | `inclination` in `data/bodies.json`, `tiltedMoon` in `core/attitude3d.js` | Bahnring in `3d/scene.js` | Bleibt flach | Nicht übertragbar, 2D ist eben |
+| Bahnebene angleichen: Knopf im Knotenfenster, Anzeige „☾x°“ hinter der Bahnneigung | `nodeToPlane`, `planeAngle` in `core/node.js` | `app/panels.js`, `3d/main.js` | Nicht nötig, 2D ist eben | – |
 | Düsengas: 200 m/s, an der Station aufgefüllt | `GAS` in `core/sim.js` | HUD-Zeile „Düsengas“ | Wirkt ebenso | – |
 | Kollision mit Station oder Schiff | `CRASH` in `core/sim.js`: näher als 4 m und schneller als 4 m/s | wie oben | Regel wirkt, ohne Effekt | wie oben |
 | Hitzeschild, Verschleiß, Verlust von Außenteilen | `HEAT`, `shieldCover`, `burnOff` in `core/sim.js` | Glühen und Plasmaschweif in `3d/ship.js` | Regeln und Anzeige wirken, altes Glühen | Schweif gegen die Flugrichtung zeichnen |
@@ -64,4 +65,3 @@ Orbitalmechanik mit zwei Himmelskörpern, Stufen, Treibstoff, Atmosphäre und Fa
 ## Offen
 
 - Manöverknoten auf der 2D-Karte mit der Maus ziehen.
-- Die Mondbahn ist in 3D geneigt, aber es gibt noch keine Anzeige, die beim Angleichen der Bahnebene hilft.

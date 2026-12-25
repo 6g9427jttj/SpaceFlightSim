@@ -7,6 +7,8 @@ import { normalize, quat, rotate } from '../core/quat.js';
 import { createScene } from './scene.js';
 import { createNavball } from './navball.js';
 import { createBuilder } from './builder.js';
+import { planeAngle } from '../core/node.js';
+import { moonNormal } from '../core/bodies.js';
 
 let scene, navball, inclination;
 let navAt = 0, inclinationText = '';
@@ -69,7 +71,12 @@ startGame({
     const s = sim.state;
     navball(sim);
     const orbit = s.status === 'flying' ? frame3(sim.system[s.body].mu, s.r, s.v) : null;
-    const text = orbit && orbit.p > 1 ? `${(orbit.inclination * 180 / Math.PI).toFixed(1)}°` : '–';
+    let text = orbit && orbit.p > 1 ? `${(orbit.inclination * 180 / Math.PI).toFixed(1)}°` : '–';
+    // Near home, also how far the path leans against the Moon's orbit.
+    if (orbit && orbit.p > 1 && s.body === 'home') {
+      // Kept short, the panel is narrow on phones.
+      text = `${Math.round(orbit.inclination * 180 / Math.PI)}° ☾${Math.round(planeAngle(s, moonNormal(sim.system)) * 180 / Math.PI)}°`;
+    }
     if (text !== inclinationText) inclination.textContent = inclinationText = text;
   },
 }).catch(reportStartError);

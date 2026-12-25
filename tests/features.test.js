@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createSim, tick, stage, openChute, undock, transferFuel, planar } from '../js/core/sim.js';
 import { spatial } from '../js/core/attitude3d.js';
-import { addNode, adjustNode, nodeToApsis, nodeVector, nodePreview } from '../js/core/node.js';
+import { addNode, adjustNode, nodeToApsis, nodeToPlane, planeAngle, nodeVector, nodePreview } from '../js/core/node.js';
 import { stationState, target, cycleTarget, craftState } from '../js/core/station.js';
 import { park, switchTo, world, parkProblem } from '../js/core/fleet.js';
 import { serialize, restore } from '../js/core/sim.js';
 import { checkDesign, toStages, toCells, layout, designStats, designCatalog, STARTER, MOON_SHIP } from '../js/core/design.js';
 import { createStages } from '../js/core/vessel.js';
 import { SUN, updatePower, inSunlight, link } from '../js/core/power.js';
-import { bodyState } from '../js/core/bodies.js';
+import { bodyState, moonNormal } from '../js/core/bodies.js';
 import { completed } from '../js/core/missions.js';
 import { frame3 } from '../js/core/orbit3.js';
 import { vec, add, len, sub, scale, unit, polar, angleOf } from '../js/core/vec.js';
@@ -400,4 +400,27 @@ test('the Moon orbit is tilted in 3D only, at the same distance', () => {
   const top = bodyState(solid.system, 'moon', (Math.PI / 2 - solid.system.moon.phase) / solid.system.moon.rate).r;
   assert.ok(Math.abs(top.z / len(top) - Math.sin(Math.PI / 30)) < 1e-6);
   assert.ok(Math.abs(top.z) < solid.system.moon.soi, 'still reachable without a plane change');
+});
+
+test('a plane change node tilts the orbit into the Moon plane', () => {
+  const sim = fresh(spatial);
+  const s = sim.state;
+  inOrbit(sim, 100000);
+  const normal = moonNormal(sim.system);
+  addNode(sim.system, s);
+  assert.ok(nodeToPlane(sim.system, s, normal));
+  const after = nodePreview(sim.system, s).legs[0];
+  const r = after.state.r, v = after.state.v;
+  assert.ok(planeAngle({ r, v }, normal) < 1e-3);
+  assert.ok(Math.abs(len(v) - len(s.v)) < 1, 'the speed stays the same');
+});
+
+test('lining up planes keeps a retrograde orbit retrograde', () => {
+  const sim = fresh(spatial);
+  const s = sim.state;
+  inOrbit(sim, 100000);
+  s.v = scale(s.v, -1);
+  addNode(sim.system, s);
+  assert.ok(nodeToPlane(sim.system, s, moonNormal(sim.system)));
+  assert.ok(len(nodeVector(sim.system, s)) < 300);
 });
