@@ -174,16 +174,20 @@ export function createPanels({ sim, missions, done, records, threeD, basis, skip
       // Position of the target in the ship's own directions.
       const axes = basis(s);
       // Distance to the target and own speed along each of them: what docking is steered by.
-      const offsets = axes.map(([label, axis]) =>
-        `${label} ${dot(near.offset, axis).toFixed(1)} m, ${dot(near.velocity, axis).toFixed(2)} m/s`).join('\n');
-      const lines = [`${near.name}: ${distance(near.distance)} · ${near.speed.toFixed(2)} m/s`, offsets];
+      const metres = (v) => v.toFixed(Math.abs(v) < 100 ? 1 : 0);
+      const along = axes.map(([label, axis]) => [label, metres(dot(near.offset, axis)), dot(near.velocity, axis).toFixed(2)]);
+      const lines = [`${near.name}: ${distance(near.distance)} · ${near.speed.toFixed(2)} m/s`];
+      // Small screens get the three directions side by side, to leave the ship in view.
+      if (isNarrow()) {
+        lines.push(`${along.map(([label, m]) => `${label} ${m}`).join(' · ')} m`, `${along.map(([, , v]) => v).join(' · ')} m/s`);
+      } else lines.push(...along.map(([label, m, v]) => `${label} ${m} m, ${v} m/s`));
       const guide = near.distance < 500 && flying && dockingGuide(system, s, axes[0][1]);
       if (guide) {
         const mark = (ok) => (ok ? '✓' : '✗');
         lines.push(`Anflug: ${guide.along.toFixed(1)} m voraus · ${guide.lateral.toFixed(1)} m daneben ${mark(guide.lateral <= 1.5)}`,
           `Ausrichtung ${(guide.angle * 180 / Math.PI).toFixed(0)}° ${mark(guide.angle <= DOCK.angle)} · Tempo ${mark(guide.slow)}`);
       } else if (flying) lines.push(`Nächste Annäherung ${distance(approach.distance)} in ${clock(approach.t - s.time)}`);
-      if (!hasPart(s, 'port') || (near.craft && !hasPart(near.craft, 'port'))) lines.push('Ohne Kopplungsstutzen an beiden kein Andocken.');
+      if (!hasPart(s, 'port') || (near.craft && !hasPart(near.craft, 'port'))) lines.push('Kein Andocken: Kopplungsstutzen fehlt');
       if (s.fine) lines.push('Feindüsen aktiv');
       setText(station.querySelector('p'), lines.join('\n'));
     }

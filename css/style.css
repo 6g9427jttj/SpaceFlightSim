@@ -134,7 +134,7 @@ dialog h2, dialog h3, dialog p { margin-bottom: 0.5rem; }
   .actions { top: calc(var(--top) + 50px); }
   .mission { top: calc(var(--top) + 94px); width: 320px; }
   .mission:not([open]) { width: max-content; }
-  .station { left: var(--left); top: 150px; max-width: 260px; }
+  .station { left: var(--left); top: 150px; bottom: auto; max-width: 260px; }
   .node { bottom: var(--bottom); max-width: 340px; }
   .node .adjust { grid-template-columns: 1fr 26px 5.2em 26px; }
   .node .adjust button { min-width: 26px; padding: 0; }

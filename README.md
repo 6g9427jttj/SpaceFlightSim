@@ -67,6 +67,7 @@ Abweichungen vom Plan: Manöver werden mit Tasten statt Ziehgriffen eingestellt.
 | V, M, Maus, Rad | Ansicht (Verfolger, Cockpit, Karte), Karte, Kamera |
 | , / . | Zeitraffer |
 | F + 1–3, 1–3 | Speichern, Laden |
+| 7, 8, 9 | Flagge setzen, zum nächsten Ereignis vorspulen, Fotomodus |
 | O, Rücktaste | Autosave laden, Neustart |
 
 Die 3D-Version hat dieselben Funktionen, Manöverknoten zusätzlich mit Normal-Anteil. Die Mondbahn ist hier um 6° geneigt.
