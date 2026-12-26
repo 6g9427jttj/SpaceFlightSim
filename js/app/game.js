@@ -4,6 +4,7 @@ import { predict } from '../core/coast.js';
 import { propagate } from '../core/orbit.js';
 import { createSim, tick, stage, cycleAssist, assistModes, effectiveWarp, limitWarp, thrusting,
   openChute, undock, transferFuel, WARPS } from '../core/sim.js';
+import { nextStop, skipIndex } from '../core/warp.js';
 import { nodePreview } from '../core/node.js';
 import { target, targetIds, targetState, cycleTarget, STATION } from '../core/station.js';
 import { park, switchTo, world } from '../core/fleet.js';
@@ -56,8 +57,11 @@ export async function startGame(view) {
   const hud = createHud(hudRoot);
   const sound = createSound();
   const bindings = createBindings(`spaceflightsim.${prefix}bindings`);
+  let skip = null; // where fast-forward is heading: { t, label }
   const panels = createPanels({
     sim: () => sim, missions, done: () => done, records: () => records, threeD: view.threeD, basis: view.basis,
+    skip: () => skip,
+    warn: () => { if (!document.querySelector('dialog[open]')) sound.alarm(); },
   });
 
   const loopClock = createClock();
@@ -71,6 +75,7 @@ export async function startGame(view) {
     return { body: s.body, r: s.r, v: s.v, angle: s.angle, q: s.q, time: s.time };
   }
   function reset() {
+    skip = null;
     previous = snapshot();
     predictedAt = 0;
   }
@@ -104,15 +109,40 @@ export async function startGame(view) {
     sim.state.warpIndex = Math.max(0, Math.min(WARPS.length - 1, sim.state.warpIndex + step));
   };
 
+  function stopSkip() {
+    skip = null;
+    sim.state.warpIndex = 0;
+  }
+  // Photo mode: nothing but the view, and one faint button to get back.
+  // The list of keys stays closed once the player has closed it.
+  const help = document.querySelector('.help');
+  if (help) {
+    help.open = read('spaceflightsim.help', true);
+    help.addEventListener('toggle', () => write('spaceflightsim.help', help.open));
+  }
+  const back = Object.assign(document.createElement('button'), { type: 'button', className: 'photo-exit', textContent: 'Anzeigen' });
+  back.addEventListener('click', () => photo());
+  document.body.append(back);
+  function photo() {
+    document.body.classList.toggle('photo');
+  }
+
   const actions = {
-    Space: () => stage(sim),
+    Space: () => { if (stage(sim)) sound.separate(); },
     KeyT: () => cycleAssist(sim.state, assistModes(sim, view.modes)),
     KeyX: () => { sim.state.throttle = 0; },
-    Period: () => warp(1),
-    Comma: () => warp(-1),
+    Period: () => { skip = null; warp(1); },
+    Comma: () => { skip = null; warp(-1); },
+    Digit8: () => {
+      if (skip) return stopSkip();
+      if (thrusting(sim.state)) return say('Zuerst den Schub abschalten');
+      skip = nextStop(sim.system, sim.state);
+      if (!skip) say(sim.state.status === 'flying' ? 'Kein Ereignis in Sicht' : 'Vorspulen geht nur im Flug');
+    },
+    Digit9: () => photo(),
     KeyB: () => { if (!sim.state.node) panels.addNode(); else sim.state.node = null; },
     KeyP: () => openChute(sim),
-    KeyU: () => undock(sim),
+    KeyU: () => { if (sim.state.status === 'docked') { undock(sim); sound.clunk(); } },
     KeyG: () => transferFuel(sim),
     KeyC: () => { const t = cycleTarget(sim.system, sim.state); if (t) say(`Ziel: ${t.name}`); },
     Digit4: () => {
@@ -160,7 +190,7 @@ export async function startGame(view) {
   });
   const options = createOptions({
     actions: [...view.keyList, ['KeyC', 'Ziel wählen'], ['Digit4', 'Schiff parken'], ['Digit5', 'Ziel steuern'],
-      ['Digit6', 'Treibstoff geben'], ...(view.threeD ? [['Digit7', 'Flagge setzen']] : [])],
+      ['Digit6', 'Treibstoff geben'], ['Digit8', 'Vorspulen'], ['Digit9', 'Fotomodus'], ...(view.threeD ? [['Digit7', 'Flagge setzen']] : [])],
     bindings, sound,
   });
   const log = createMissionLog({ missions, done: () => done });
@@ -177,6 +207,7 @@ export async function startGame(view) {
   const menu = createMenu(() => [
     ['Missionslog', log.open],
     ['Rekorde', board.open],
+    ['Fotomodus', photo],
     [`Flotte (${sim.state.fleet.length})`, fleet.open],
     ['Raketenbau', builder.open],
     ['Optionen', options.open],
@@ -264,13 +295,25 @@ export async function startGame(view) {
     const ticks = paused ? (loopClock.advance(elapsed), 0) : loopClock.advance(elapsed);
     const before = sim.state.status;
     for (let i = 0; i < ticks; i++) {
-      limitWarp(sim.state, path);
+      if (skip) {
+        // Events are found exactly while coasting, so only the destination limits the warp.
+        const left = skip.t - sim.state.time;
+        if (sim.state.status !== 'flying' || thrusting(sim.state) || left <= 0.5) {
+          const { label } = skip;
+          stopSkip();
+          if (left <= 0.5) say(`${label} erreicht`);
+        } else sim.state.warpIndex = skipIndex(left);
+      } else limitWarp(sim.state, path);
       slowNearStation(sim.state);
       previous = snapshot();
       tick(sim, input);
     }
 
     const s = sim.state;
+    if (s.status !== before) {
+      if (s.status === 'docked') sound.clunk();
+      else if (before === 'flying' && s.status === 'landed') sound.thud();
+    }
     const changed = ticks > 0 && track(records, sim, before);
     recordsDirty ||= changed;
     if (recordsDirty && (s.status !== before || now - recordsAt > 5000)) {

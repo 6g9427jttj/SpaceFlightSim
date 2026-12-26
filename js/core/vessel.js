@@ -32,3 +32,18 @@ export function deltaV(stages) {
     return s.isp * G0 * Math.log(full / (full - s.fuel));
   });
 }
+
+// A full-throttle burn for a speed change, going on to the next stage when one runs dry.
+export function burnTime(stages, dv) {
+  const available = deltaV(stages);
+  let left = dv, seconds = 0;
+  for (let i = 0; i < stages.length && left > 1e-9; i++) {
+    const { thrust, isp } = stages[i];
+    const use = Math.min(left, available[i]);
+    if (!(thrust > 0 && use > 0)) continue;
+    const speed = isp * G0; // of the exhaust
+    seconds += (totalMass(stages.slice(i)) * (1 - Math.exp(-use / speed)) * speed) / thrust;
+    left -= use;
+  }
+  return { seconds, enough: left <= 1e-6, stageEnough: dv <= available[0] };
+}

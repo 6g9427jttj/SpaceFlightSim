@@ -8,6 +8,10 @@ import { dockingGuide } from '../core/station.js';
 import { landing } from '../core/landing.js';
 import { LIMITS } from '../core/sim.js';
 import { box, rod, merge, partMaterial } from './models.js';
+import { apsisTimes } from '../core/orbit3.js';
+import { createLabels } from './labels.js';
+import { distance } from '../ui/hud.js';
+import { clock } from '../app/panels.js';
 import { createPlanet } from './planet.js';
 import { createShip, createStation } from './ship.js';
 import { createExplosion, createDiscard } from './explosion.js';
@@ -143,6 +147,13 @@ export function createScene(canvas, system, catalog) {
   const apoapsisDot = dotMarker(0x3d7bff, 7);
   const eventDot = dotMarker(0xff6b5e, 8);
   const nodeDot = dotMarker(0xe08bff, 11);
+  // The points of the path after an encounter and of the planned one.
+  const nextDot = dotMarker(0x6fe3ff, 7);
+  const plannedDots = [dotMarker(0xe08bff, 7), dotMarker(0xb45fd9, 7)];
+  const moonLabel = new THREE.Object3D(); // only marks where the Moon's name goes
+  const labels = createLabels(canvas);
+  const texts = new Map(); // the label texts are only worked out twice a second
+  let textsAt = 0;
   const stationDot = dotMarker(0x8fd3ff, 8);
   const parked = new Map(); // craft id -> { ship, dot }
 
@@ -159,8 +170,29 @@ export function createScene(canvas, system, catalog) {
   const chase = { yaw: 0, pitch: 0.15, distance: 40 };
   const map = { yaw: 0, pitch: 1.2, distance: 4e6 };
   let view = 'chase';
+  // Until the player zooms the map themselves, it opens wide enough for the orbit.
+  let zoomed = false, fitted = false;
+  const clampMap = (distance) => Math.min(8e7, Math.max(8e5, distance));
+  function fit(path, preview) {
+    let extent = 0;
+    for (const leg of [path[0], preview?.legs[0]]) {
+      if (!leg) continue;
+      const body = system[leg.orbit.body];
+      const shape = frame3(body.mu, leg.orbit.r, leg.orbit.v);
+      // Around the Moon the map has to reach from the home planet all the way out.
+      const reach = body.id === 'moon' ? system.moon.orbitRadius + body.radius
+        : Math.min(shape.apoapsis, system.moon.orbitRadius);
+      extent = Math.max(extent, reach);
+    }
+    extent = Math.max(extent, system.home.radius * 1.3);
+    const half = Math.tan((camera.fov * Math.PI) / 360) * Math.min(1, camera.aspect);
+    map.distance = clampMap((extent * 1.15) / half);
+  }
   function zoom(factor) {
-    if (view === 'map') map.distance = Math.min(8e7, Math.max(8e5, map.distance * factor));
+    if (view === 'map') {
+      map.distance = clampMap(map.distance * factor);
+      zoomed = true;
+    }
     else chase.distance = Math.min(2000, Math.max(12, chase.distance * factor));
   }
   attachGestures(canvas, {
@@ -180,12 +212,14 @@ export function createScene(canvas, system, catalog) {
   // A level reference direction, carried along as the ship moves around a body.
   let heading = vec(1);
 
+  let shifted = 0; // how far the picture is moved up
   function resize() {
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
     camera.aspect = canvas.clientWidth / canvas.clientHeight;
     // On a tall screen, widen the view so the sides are not cut off.
     camera.fov = camera.aspect < 1 ? 75 : 60;
     camera.updateProjectionMatrix();
+    shifted = -1; // the offset has to be set again for the new size
   }
   window.addEventListener('resize', resize);
   resize();
@@ -232,6 +266,16 @@ export function createScene(canvas, system, catalog) {
     }
   }
 
+  // "Pe 35 km · 4 min 10 s" for the low or high point of an orbit.
+  function apsisText(name, leg, shape, time) {
+    const body = system[leg.orbit.body];
+    const high = name.endsWith('Ap');
+    const height = (high ? shape.p / (1 - shape.e) : shape.p / (1 + shape.e)) - body.radius;
+    const ahead = apsisTimes(body.mu, leg.orbit.r, leg.orbit.v)[high ? 'apo' : 'peri'];
+    const left = ahead === null ? -1 : leg.orbit.t + ahead - time;
+    return `${name} ${distance(height)}${left > 0 && shape.e > 0.003 ? ` · ${clock(left)}` : ''}`;
+  }
+
   function draw(sim, shown, path, extra) {
     const state = sim.state;
     const now = performance.now();
@@ -245,6 +289,12 @@ export function createScene(canvas, system, catalog) {
     let level = sub(heading, scale(up, dot(heading, up)));
     if (len(level) < 0.05) level = cross3(up, vec(0, 0, 1));
     heading = unit(level);
+
+    if (view !== 'map') fitted = false;
+    else if (!fitted && !zoomed) {
+      fit(path, extra.preview);
+      fitted = true;
+    }
 
     // Camera position and aim in world coordinates.
     let eye, target, top;
@@ -271,6 +321,14 @@ export function createScene(canvas, system, catalog) {
       top = up;
     }
     const relative = (p) => sub(p, eye);
+    // On a tall screen the node panel covers the lower part: move the map up, out from under it.
+    const shift = view === 'map' && state.node && camera.aspect < 1 ? 0.14 : 0;
+    if (shift !== shifted) {
+      shifted = shift;
+      const { clientWidth: w, clientHeight: h } = canvas;
+      if (shift) camera.setViewOffset(w, h, 0, h * shift, w, h);
+      else camera.clearViewOffset();
+    }
 
     toThree(camera.up, top);
     camera.lookAt(toThree(aim, relative(target)));
@@ -294,6 +352,11 @@ export function createScene(canvas, system, catalog) {
       parked.delete(id);
     }
     let aimed = null, approach = null;
+    const named = []; // [marker, key, text()] for the map
+    if (now - textsAt > 500) {
+      textsAt = now;
+      texts.clear();
+    }
     const guide = view !== 'map' && state.status === 'flying' ? dockingGuide(system, state, rotate(state.q, vec(0, 1))) : null;
     for (const o of extra.others) {
       const centre = bodyState(system, o.body, shown.time).r;
@@ -320,6 +383,7 @@ export function createScene(canvas, system, catalog) {
       marker.visible = view === 'map';
       marker.material.color.set(color);
       toThree(marker.position, relative(add(centre, o.r)));
+      named.push([marker, o.id, () => o.name]);
     }
     toThree(ship.group.position, relative(shipAt));
     const crashed = state.status === 'crashed' && state.impact;
@@ -374,6 +438,7 @@ export function createScene(canvas, system, catalog) {
     // Orbit lines and markers.
     [...lines, ...planned].forEach((l) => { l.visible = false; });
     periapsisDot.visible = apoapsisDot.visible = eventDot.visible = nodeDot.visible = false;
+    nextDot.visible = plannedDots[0].visible = plannedDots[1].visible = false;
     path.forEach((leg, i) => {
       const drawn = drawLeg(lines[i], leg, shown.time, relative);
       if (!drawn || view !== 'map') return;
@@ -381,21 +446,43 @@ export function createScene(canvas, system, catalog) {
       if (i === 0 && shape.periapsis > body.radius) {
         periapsisDot.visible = true;
         toThree(periapsisDot.position, at(0));
+        named.push([periapsisDot, 'pe', () => apsisText('Pe', leg, shape, shown.time)]);
         if (shape.e < 1) {
           apoapsisDot.visible = true;
           toThree(apoapsisDot.position, at(Math.PI));
+          named.push([apoapsisDot, 'ap', () => apsisText('Ap', leg, shape, shown.time)]);
         }
+      }
+      // The closest point of the coming encounter.
+      if (i === 1 && shape.periapsis > body.radius) {
+        nextDot.visible = true;
+        toThree(nextDot.position, at(0));
+        named.push([nextDot, 'next', () => apsisText(body.id === 'moon' ? 'Mond-Pe' : 'Pe danach', leg, shape, shown.time)]);
       }
       if (event && !eventDot.visible) {
         eventDot.visible = true;
         eventDot.material.color.set(event.type === 'ground' ? 0xff6b5e : 0xffd166);
         toThree(eventDot.position, relative(add(centre, event.state.r)));
+        const what = event.type === 'ground' ? 'Aufschlag' : body.id === 'home' ? 'Mond-Einfluss' : 'Mond verlassen';
+        named.push([eventDot, 'event', () => `${what} · ${clock(event.t - shown.time)}`]);
       }
     });
     if (extra.preview) {
-      extra.preview.legs.forEach((leg, i) => drawLeg(planned[i], leg, shown.time, relative));
+      extra.preview.legs.forEach((leg, i) => {
+        const drawn = drawLeg(planned[i], leg, shown.time, relative);
+        if (!drawn || view !== 'map') return;
+        const { body, shape, at } = drawn;
+        if (shape.periapsis <= body.radius) return;
+        // After the burn: the height on the far side is what a node is usually set by.
+        const high = i === 0 && shape.e < 1;
+        plannedDots[i].visible = true;
+        toThree(plannedDots[i].position, at(high ? Math.PI : 0));
+        const name = high ? 'Neu: Ap' : i === 0 ? 'Neu: Pe' : body.id === 'moon' ? 'Neu: Mond-Pe' : 'Neu: Pe danach';
+        named.push([plannedDots[i], `planned${i}`, () => apsisText(name, leg, shape, shown.time)]);
+      });
       nodeDot.visible = true;
       toThree(nodeDot.position, relative(add(host, extra.preview.at)));
+      if (sim.state.node) named.push([nodeDot, 'node', () => `Knoten · ${clock(Math.max(0, sim.state.node?.t - shown.time))}`]);
     }
     stationOrbit.visible = false;
     if (view === 'map' && aimed) {
@@ -447,6 +534,16 @@ export function createScene(canvas, system, catalog) {
     drawFlags(extra.flags ?? [], shown.time, eye, relative);
 
     renderer.render(scene, camera);
+
+    if (view !== 'map') labels.clear();
+    else {
+      moonLabel.position.copy(toThree(aim, relative(moonAt)));
+      named.push([moonLabel, 'moon', () => 'Mond']);
+      labels.show(camera, named.filter(([marker]) => marker.visible).map(([marker, key, text]) => {
+        if (!texts.has(key)) texts.set(key, text());
+        return { at: marker.position, text: texts.get(key) };
+      }));
+    }
   }
 
   return {

@@ -24,11 +24,17 @@ button:disabled { opacity: 0.4; cursor: default; }
 [hidden] { display: none !important; }
 .actions { position: fixed; top: 0.75rem; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; white-space: nowrap; }
 .tools { display: contents; }
+.maplabels { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.maplabels span { position: absolute; top: 0; left: 0; font-size: 12px; white-space: nowrap; text-shadow: 0 0 4px #000, 0 0 2px #000; }
+.photo-exit { display: none; }
+body.photo :is(.panel, .actions, .tools, .touch, #navball, .message, .maplabels) { display: none !important; }
+body.photo .photo-exit { display: block; position: fixed; right: 12px; bottom: 12px; opacity: 0.45; }
 .mission { top: 3.2rem; left: 50%; transform: translateX(-50%); width: min(340px, calc(100% - 520px)); min-width: 260px; font-size: 13px; }
 .mission ul { padding-left: 1.1rem; color: #9aa6c0; }
 .node { right: 0.75rem; top: 15.5rem; font-size: 13px; display: grid; gap: 4px; }
-.adjust { display: grid; grid-template-columns: 4.5em 2.4em 5.5em 2.4em; gap: 4px; align-items: center; }
-.adjust output { text-align: center; font-variant-numeric: tabular-nums; }
+.adjusts { display: grid; gap: 4px; }
+.adjust { display: grid; grid-template-columns: 4.5em 2.4em 7em 2.4em; gap: 4px; align-items: center; }
+.adjust output { text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .row { display: flex; flex-wrap: wrap; gap: 4px; }
 .station { left: 0.75rem; top: 17rem; font-size: 13px; white-space: pre-line; max-width: 300px; }
 .warnings { left: 50%; bottom: 0.75rem; transform: translateX(-50%); color: #ffd166; white-space: nowrap; font-size: 13px; }
@@ -82,7 +88,11 @@ dialog h2, dialog h3, dialog p { margin-bottom: 0.5rem; }
   .mission summary { height: auto; min-width: 0; border: 0; background: none; font-size: 12px; }
   .mission:not([open]) { width: max-content; max-width: calc(100% - 16px); }
   .node { left: 50%; right: auto; transform: translateX(-50%); top: auto; bottom: calc(var(--bottom) + 122px); z-index: 3; }
-  .node button { height: 34px; min-width: 36px; }
+  /* Two values side by side, so the map stays visible. */
+  .node { width: calc(100% - 16px); max-width: 380px; font-size: 11px; padding: 6px; }
+  .adjusts { grid-template-columns: 1fr 1fr; column-gap: 8px; }
+  .node .adjust { grid-template-columns: 1fr 30px 5.6em 30px; gap: 2px; }
+  .node button { height: 32px; min-width: 30px; padding: 0 6px; font-size: 12px; }
   .station { left: var(--left); top: auto; bottom: 190px; font-size: 11px; max-width: 70vw; }
   .warnings { bottom: auto; top: 52%; }
   .tools button { grid-column: span 1; }
@@ -125,8 +135,9 @@ dialog h2, dialog h3, dialog p { margin-bottom: 0.5rem; }
   .mission { top: calc(var(--top) + 94px); width: 320px; }
   .mission:not([open]) { width: max-content; }
   .station { left: var(--left); top: 150px; max-width: 260px; }
-  .node { bottom: var(--bottom); }
-  .node .adjust { grid-template-columns: 4em 2.4em 5em 2.4em; }
+  .node { bottom: var(--bottom); max-width: 340px; }
+  .node .adjust { grid-template-columns: 1fr 26px 5.2em 26px; }
+  .node .adjust button { min-width: 26px; padding: 0; }
   .warnings { top: 54%; }
 }
 .warnings.danger { color: #ff8a7e; border-color: #ff6b5e; }

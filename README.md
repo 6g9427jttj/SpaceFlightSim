@@ -85,5 +85,9 @@ Seit Dezember 2026 wird an der 3D-Version weitergebaut. Zusätzlich zur 2D-Versi
 - [x] Anflughilfe zum Andocken: Abstand zur Achse als Text (auch in 2D), in 3D farbige Ringe vor dem Port
 - [x] Baukasten zeigt, wie weit ein Entwurf reicht (auch in 2D), in 3D mit Farben je Stufe
 - [x] Rekorde (auch in 2D), Flaggen setzen mit Taste 7 und Mondkrater (3D)
+- [x] Vorspulen zum nächsten Ereignis (Taste 8, auch in 2D): Zündung, Apoapsis, Periapsis, Mond, Atmosphäre, Station
+- [x] Brenndauer und Zündzeitpunkt am Manöverknoten (auch in 2D)
+- [x] Beschriftete Karte: Höhen und Zeiten von Ap und Pe, auch für die geplante Bahn und am Mond (3D)
+- [x] Töne für Stufentrennung, Andocken, Aufsetzen und Warnungen (auch in 2D), Fotomodus (Taste 9)
 
 Was davon wo steht und wie es nach 2D übernommen werden kann: [docs/features.md](docs/features.md).

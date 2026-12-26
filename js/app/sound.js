@@ -28,8 +28,52 @@ export function createSound() {
   window.addEventListener('pointerdown', start);
   window.addEventListener('keydown', start);
 
+  // A burst of filtered noise that dies away.
+  function burst(type, pitch, length, level) {
+    if (!context || muted) return;
+    const source = context.createBufferSource();
+    const filter = context.createBiquadFilter();
+    const gain = context.createGain();
+    source.buffer = noise;
+    source.playbackRate.value = 1.6;
+    filter.type = type;
+    filter.frequency.value = pitch;
+    gain.gain.setValueAtTime(level, context.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + length);
+    source.connect(filter).connect(gain).connect(context.destination);
+    source.start();
+    source.stop(context.currentTime + length);
+  }
+  let alarmAt = -1;
+
   return {
     get muted() { return muted; },
+    // Metal meeting metal at the docking port.
+    clunk() {
+      burst('lowpass', 500, 0.35, 0.9);
+      burst('bandpass', 1800, 0.12, 0.25);
+    },
+    thud() { burst('lowpass', 180, 0.45, 1); },
+    separate() {
+      burst('bandpass', 1400, 0.3, 0.5);
+      burst('lowpass', 250, 0.25, 0.8);
+    },
+    // Two high tones, at most once a second.
+    alarm() {
+      if (!context || muted || context.currentTime - alarmAt < 1) return;
+      alarmAt = context.currentTime;
+      for (const [delay, pitch] of [[0, 880], [0.18, 660]]) {
+        const tone = context.createOscillator();
+        const gain = context.createGain();
+        tone.type = 'square';
+        tone.frequency.value = pitch;
+        gain.gain.setValueAtTime(0.08, context.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + delay + 0.14);
+        tone.connect(gain).connect(context.destination);
+        tone.start(context.currentTime + delay);
+        tone.stop(context.currentTime + delay + 0.14);
+      }
+    },
     toggle() {
       muted = !muted;
       try { localStorage.setItem('spaceflightsim.muted', muted ? '1' : '0'); } catch { /* session only */ }

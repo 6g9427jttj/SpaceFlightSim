@@ -10,12 +10,15 @@ import { emptyRecords, readRecords, track, flagProblem, plantFlag } from '../js/
 import { park, switchTo, world, parkProblem } from '../js/core/fleet.js';
 import { serialize, restore } from '../js/core/sim.js';
 import { checkDesign, toStages, toCells, layout, designStats, designCatalog, reach, STARTER, MOON_SHIP } from '../js/core/design.js';
-import { createStages } from '../js/core/vessel.js';
+import { createStages, burnTime, deltaV } from '../js/core/vessel.js';
+import { nextStop, skipIndex } from '../js/core/warp.js';
+import { WARPS } from '../js/core/sim.js';
 import { SUN, updatePower, inSunlight, link } from '../js/core/power.js';
 import { bodyState, moonNormal } from '../js/core/bodies.js';
 import { completed } from '../js/core/missions.js';
-import { frame3 } from '../js/core/orbit3.js';
-import { vec, add, len, sub, scale, unit, polar, angleOf } from '../js/core/vec.js';
+import { frame3, apsisTimes } from '../js/core/orbit3.js';
+import { propagate } from '../js/core/orbit.js';
+import { vec, add, len, sub, scale, unit, dot, polar, angleOf } from '../js/core/vec.js';
 
 const json = (f) => JSON.parse(readFileSync(new URL(`../data/${f}`, import.meta.url)));
 const bodies = json('bodies.json'), catalog = json('parts.json'), missions = json('missions.json');
@@ -510,4 +513,62 @@ test('flights are recorded and flags planted away from the pad', () => {
 test('the builder says how far a design gets', () => {
   assert.match(reach(designStats(catalog, MOON_SHIP)), /Mond/);
   assert.match(reach([{ twr: 0.5, deltaV: 9000 }]), /Hebt nicht ab/);
+});
+
+test('the times to the high and low point are exact', () => {
+  const mu = 9.81 * R ** 2;
+  for (const speed of [1.05, 1.2, 1.6]) { // two ellipses and one open path
+    const r = vec(R + 100000), v = vec(150, speed * Math.sqrt(mu / (R + 100000)));
+    const { peri, apo } = apsisTimes(mu, r, v);
+    for (const t of [peri, apo]) {
+      if (t === null) continue;
+      const at = propagate(mu, r, v, t);
+      assert.ok(Math.abs(dot(at.r, at.v)) / (len(at.r) * len(at.v)) < 1e-6, `${speed}: ${t}`);
+    }
+  }
+});
+
+test('a burn takes as long as the engines need, across stages', () => {
+  const stages = createStages(catalog);
+  const [first, second] = deltaV(stages);
+  const short = burnTime(stages, 10);
+  const mass = stages.reduce((m, s) => m + s.dry + s.fuel, 0);
+  assert.ok(Math.abs(short.seconds - (mass * 10) / stages[0].thrust) < 0.05);
+  assert.ok(short.enough && short.stageEnough);
+  const long = burnTime(stages, first + second / 2);
+  assert.ok(long.enough && !long.stageEnough && long.seconds > burnTime(stages, first).seconds);
+  assert.ok(!burnTime(stages, first + second + 10).enough);
+});
+
+test('fast-forward stops short of the next thing to act on', () => {
+  const sim = fresh(spatial);
+  const s = sim.state;
+  assert.equal(nextStop(sim.system, s), null); // on the pad
+  inOrbit(sim, 100000);
+  assert.equal(nextStop(sim.system, s), null); // a circle has nothing coming
+  s.v = scale(s.v, 1.05);
+  const high = nextStop(sim.system, s);
+  assert.equal(high.label, 'Apoapsis');
+  addNode(sim.system, s);
+  s.node.t = s.time + 300;
+  s.node.dv.prograde = 100;
+  const node = nextStop(sim.system, s);
+  assert.equal(node.label, 'Zündung');
+  assert.ok(node.t < s.node.t && node.t > s.node.t - 60);
+  // Falling back into the air.
+  s.node = null;
+  s.v = vec(0, len(s.v) * 0.9);
+  assert.equal(nextStop(sim.system, s).label, 'Atmosphäre');
+});
+
+test('the warp never jumps past the destination', () => {
+  for (const total of [30, 5000, 500000]) {
+    let left = total, ticks = 0;
+    while (left > 0.5 && ticks < 100000) {
+      left -= WARPS[skipIndex(left)] / 120;
+      ticks++;
+      assert.ok(left > -0.02);
+    }
+    assert.ok(ticks / 120 < 25, `${total} s take ${ticks / 120} s to skip`);
+  }
 });

@@ -6,8 +6,9 @@ import { landing } from '../core/landing.js';
 import { flagProblem } from '../core/records.js';
 import { parkProblem } from '../core/fleet.js';
 import { link, powered } from '../core/power.js';
-import { heatLimit, shieldCover, CHUTE, LIMITS } from '../core/sim.js';
+import { heatLimit, shieldCover, thrusting, CHUTE, LIMITS } from '../core/sim.js';
 import { period } from '../core/orbit.js';
+import { burnTime } from '../core/vessel.js';
 import { len, dot, sub, unit, cross3 } from '../core/vec.js';
 import { distance } from '../ui/hud.js';
 
@@ -28,7 +29,7 @@ const setText = (node, text) => { if (node.textContent !== text) node.textConten
 
 export const isNarrow = () => window.matchMedia('(pointer: coarse), (max-width: 700px)').matches;
 
-export function createPanels({ sim, missions, done, records, threeD, basis }) {
+export function createPanels({ sim, missions, done, records, threeD, basis, skip, warn }) {
   const actions = html(`<nav class="actions">
     <button type="button" data-key="KeyB">Knoten</button>
     <button type="button" data-key="KeyP">Schirm</button>
@@ -39,6 +40,7 @@ export function createPanels({ sim, missions, done, records, threeD, basis }) {
     <button type="button" data-key="Digit5">Steuern</button>
     <button type="button" data-key="Digit4">Parken</button>
     <button type="button" data-key="Digit7">Flagge</button>
+    <button type="button" data-key="Digit8">Vorspulen</button>
   </nav>`);
   const tools = html(`<div class="tools">
     <button type="button" data-open="builder">Raketenbau</button>
@@ -56,14 +58,17 @@ export function createPanels({ sim, missions, done, records, threeD, basis }) {
   const names = { prograde: 'Prograd', radial: 'Radial', normal: 'Normal' };
   const node = html(`<section class="panel node" hidden>
     <p class="summary"></p>
+    <p class="burn"></p>
+    <div class="adjusts">
     ${rows.map((f) => `<div class="adjust"><span>${names[f]}</span>
       <button type="button" data-adjust="${f}:-1">−</button><output data-value="${f}"></output>
       <button type="button" data-adjust="${f}:1">+</button></div>`).join('')}
     <div class="adjust"><span>Zeit</span><button type="button" data-adjust="t:-10">−</button><output data-value="t"></output>
       <button type="button" data-adjust="t:10">+</button></div>
+    </div>
     <div class="row"><button type="button" data-step>Schritt 10</button><button type="button" data-apsis="apo">zur Ap</button>
       <button type="button" data-apsis="peri">zur Pe</button>
-      <button type="button" data-plane="moon">zur Mondebene</button><button type="button" data-plane="target">zur Zielebene</button><button type="button" data-delete>Löschen</button></div>
+      <button type="button" data-plane="moon">Mondebene</button><button type="button" data-plane="target">Zielebene</button><button type="button" data-delete>Löschen</button></div>
   </section>`);
   document.body.append(node);
   let step = 10;
@@ -126,6 +131,9 @@ export function createPanels({ sim, missions, done, records, threeD, basis }) {
     show('Digit5', Boolean(near?.craft));
     show('Digit4', !parkProblem(system, s));
     show('Digit7', threeD && !flagProblem(records(), sim()));
+    const heading = skip();
+    show('Digit8', s.status === 'flying' && (Boolean(heading) || !thrusting(s)));
+    setText(actions.querySelector('[data-key="Digit8"]'), heading ? 'Stopp' : 'Vorspulen');
     renderMission();
 
     node.hidden = !s.node;
@@ -134,6 +142,19 @@ export function createPanels({ sim, missions, done, records, threeD, basis }) {
       const left = s.node.t - s.time;
       setText(node.querySelector('.summary'), `${s.node.left ? 'Rest' : 'Manöver'}: ${dv.toFixed(1)} m/s · ` +
         (left >= 0 ? `in ${clock(left)}` : `seit ${clock(-left)}`));
+      // Half of the burn comes before the node, half after it.
+      const burn = burnTime(s.stages, dv);
+      const lead = left - burn.seconds / 2;
+      let timing = '';
+      if (dv >= 0.5) {
+        if (!burn.enough) timing = 'Treibstoff reicht nicht';
+        else {
+          timing = `Brenndauer ${clock(burn.seconds)}`;
+          if (!s.node.left) timing += lead > 0 ? ` · zünden in ${clock(lead)}` : ' · jetzt zünden';
+          if (!burn.stageEnough) timing += ' · Stufe unterwegs trennen';
+        }
+      }
+      setText(node.querySelector('.burn'), timing);
       for (const f of rows) setText(node.querySelector(`[data-value="${f}"]`), `${Math.round(s.node.dv[f])} m/s`);
       setText(node.querySelector('[data-value="t"]'), clock(Math.max(0, left)));
       for (const kind of ['moon', 'target']) {
@@ -168,6 +189,7 @@ export function createPanels({ sim, missions, done, records, threeD, basis }) {
     }
 
     const notes = [];
+    if (heading) notes.push(`Vorspulen: ${heading.label} in ${clock(Math.max(0, heading.t - s.time))}`);
     if (s.heat > 0.2) {
       const share = s.heat / heatLimit(sim());
       notes.push(`Hitze ${Math.round(100 * share)} %${share > 0.7 ? ' – Gefahr!' : ''}`);
@@ -201,7 +223,9 @@ export function createPanels({ sim, missions, done, records, threeD, basis }) {
     }
     extra.hidden = !notes.length;
     setText(extra, notes.join(' · '));
-    extra.classList.toggle('danger', brakeNow || s.heat > 0.7 * heatLimit(sim()));
+    const danger = brakeNow || s.heat > 0.7 * heatLimit(sim());
+    if (danger && s.status === 'flying') warn();
+    extra.classList.toggle('danger', danger);
   }
 
   function newNode() {

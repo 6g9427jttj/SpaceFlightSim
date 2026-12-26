@@ -21,3 +21,20 @@ export function frame3(mu, r, v) {
     apoapsis: alpha > 0 ? (1 + e) / alpha : Infinity,
   };
 }
+
+// Seconds until the next low and high point. `apo` is null on an open path,
+// `peri` once its only low point lies behind.
+export function apsisTimes(mu, r, v) {
+  const { e, p, nu } = frame3(mu, r, v);
+  if (e < 1) {
+    const n = Math.sqrt(mu / (p / (1 - e * e)) ** 3);
+    const E = 2 * Math.atan(Math.sqrt((1 - e) / (1 + e)) * Math.tan(nu / 2));
+    const M = E - e * Math.sin(E);
+    const ahead = (angle) => (((angle % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) / n;
+    return { e, peri: ahead(-M), apo: ahead(Math.PI - M) };
+  }
+  const n = Math.sqrt(mu / (p / (e * e - 1)) ** 3);
+  const H = 2 * Math.atanh(Math.sqrt((e - 1) / (e + 1)) * Math.tan(nu / 2));
+  const M = e * Math.sinh(H) - H;
+  return { e, peri: M < 0 ? -M / n : null, apo: null };
+}

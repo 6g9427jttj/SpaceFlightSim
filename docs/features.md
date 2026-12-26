@@ -75,6 +75,16 @@ Auf echten Telefonen ist die Bildrate noch nicht gemessen.
 
 Die Bremshöhe ist eine Rechnung ohne Luftwiderstand und ohne den Treibstoffverbrauch; sie liegt eher zu hoch als zu niedrig.
 
+## Vorspulen, Zündzeit, Karte
+
+| Funktion | Regeln | 3D-Darstellung | Stand in 2D | Zum Nachziehen |
+| --- | --- | --- | --- | --- |
+| Vorspulen | `core/warp.js`: hält vor dem nächsten Ereignis (Zündung 30 s vorher, Ap/Pe 10 s, Atmosphäre, Mond, Anflug auf den Mondboden, Annäherung). Zeitraffer, Schub oder erneutes Drücken brechen ab | Taste 8, Knopf „Vorspulen“ | vorhanden | |
+| Brenndauer | `burnTime` in `core/vessel.js`, auch über Stufen hinweg | Zeile im Knotenfeld: Dauer, Zündung in …, Warnung bei zu wenig Treibstoff | vorhanden | |
+| Kartennamen | `3d/labels.js`; Zeiten aus `apsisTimes` in `core/orbit3.js` | Ap, Pe, Mond, Station, Schiffe, Knoten, Begegnung, geplante Bahn | fehlt | Text auf dem Canvas |
+| Töne | `app/sound.js` | — | vorhanden | |
+| Fotomodus | blendet alle Anzeigen aus | Taste 9 oder Menü | vorhanden | |
+
 ## Gemeinsame Funktionen (2D und 3D)
 
 Orbitalmechanik mit zwei Himmelskörpern, Stufen, Treibstoff, Atmosphäre und Fallschirm, Manöverknoten, Zeitraffer, Station und Andocken, geparkte Schiffe und Flotte, Strom und Funk, Missionen, Spielstände und Dateiexport, Tastenbelegung, Gamepad, Ton, Offline-Betrieb. Die Liste mit Bedienung steht in der [README](../README.md).
