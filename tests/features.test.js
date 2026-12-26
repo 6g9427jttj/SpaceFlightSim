@@ -4,10 +4,12 @@ import { readFileSync } from 'node:fs';
 import { createSim, tick, stage, openChute, undock, transferFuel, planar } from '../js/core/sim.js';
 import { spatial } from '../js/core/attitude3d.js';
 import { addNode, adjustNode, nodeToApsis, nodeToPlane, planeAngle, nodeVector, nodePreview } from '../js/core/node.js';
-import { stationState, target, cycleTarget, craftState } from '../js/core/station.js';
+import { stationState, target, cycleTarget, craftState, dockingGuide } from '../js/core/station.js';
+import { landing, brakeHeight } from '../js/core/landing.js';
+import { emptyRecords, readRecords, track, flagProblem, plantFlag } from '../js/core/records.js';
 import { park, switchTo, world, parkProblem } from '../js/core/fleet.js';
 import { serialize, restore } from '../js/core/sim.js';
-import { checkDesign, toStages, toCells, layout, designStats, designCatalog, STARTER, MOON_SHIP } from '../js/core/design.js';
+import { checkDesign, toStages, toCells, layout, designStats, designCatalog, reach, STARTER, MOON_SHIP } from '../js/core/design.js';
 import { createStages } from '../js/core/vessel.js';
 import { SUN, updatePower, inSunlight, link } from '../js/core/power.js';
 import { bodyState, moonNormal } from '../js/core/bodies.js';
@@ -440,4 +442,72 @@ test('new parts: more gas, less drag, and a heavy engine lifts more', () => {
   const big = [{ id: 'heavy', x: 3, y: 0 }, { id: 'tankLarge', x: 3, y: 1 }, { id: 'pod', x: 3, y: 3 }, { id: 'nose', x: 3, y: 4 }];
   assert.deepEqual(checkDesign(catalog, big), []);
   assert.ok(designStats(catalog, big)[0].twr > 5);
+});
+
+test('braking height follows from speed, gravity and thrust', () => {
+  // Straight down at 100 m/s with 20 m/s² against 10 m/s² of gravity: about 500 m.
+  const height = brakeHeight(-100, 0, 10 * R ** 2, R, 20);
+  assert.ok(height > 450 && height < 520, `${height}`);
+  assert.equal(brakeHeight(-100, 0, 10 * R ** 2, R, 9), Infinity);
+  // Sideways speed costs braking distance in time, which costs height too.
+  assert.ok(brakeHeight(-100, 100, 10 * R ** 2, R, 20) > height);
+});
+
+test('the landing aid only speaks up on the way down', () => {
+  const sim = fresh(spatial);
+  const s = sim.state;
+  assert.equal(landing(sim.system, s), null); // still on the pad
+  Object.assign(s, { status: 'flying', r: vec(0, R + 1000), v: vec(10, -50) });
+  const down = landing(sim.system, s);
+  assert.ok(down.time > 9 && down.time < 20, `${down.time}`);
+  assert.ok(Math.abs(len(down.spot) - R) < 1);
+  assert.ok(down.spot.x > 0, 'touches down ahead of the ship');
+  s.v = vec(0, 50);
+  assert.equal(landing(sim.system, s), null);
+  inOrbit(sim, 5000);
+  s.v = add(s.v, vec(-5));
+  assert.equal(landing(sim.system, s), null); // the orbit misses the ground
+});
+
+test('the docking guide measures the line into the port', () => {
+  const sim = fresh(planar);
+  const s = sim.state;
+  stage(sim);
+  const port = stationState(sim.system, s.time);
+  const axis = unit(port.v);
+  Object.assign(s, { status: 'flying', selected: 'station', r: sub(port.r, scale(axis, 20)), v: port.v });
+  s.stages[0].parts = [...s.stages[0].parts, 'port'];
+  const guide = dockingGuide(sim.system, s, axis);
+  assert.ok(Math.abs(guide.along - 20) < 1e-6 && guide.lateral < 1e-3);
+  assert.ok(guide.aligned && guide.slow);
+  assert.ok(!dockingGuide(sim.system, s, scale(axis, -1)).aligned);
+  s.stages[0].parts = s.stages[0].parts.filter((p) => p !== 'port');
+  assert.equal(dockingGuide(sim.system, s, axis), null);
+});
+
+test('flights are recorded and flags planted away from the pad', () => {
+  const sim = fresh(spatial);
+  const s = sim.state;
+  const records = emptyRecords();
+  assert.ok(flagProblem(records, sim), 'not on the pad');
+  s.status = 'flying';
+  s.r = vec(0, R + 500);
+  s.v = vec(0, 100);
+  assert.ok(track(records, sim, 'landed'));
+  assert.equal(records.launches, 0); // already far above the pad
+  s.r = vec(0, R + 1);
+  track(records, sim, 'landed');
+  assert.equal(records.launches, 1);
+  Object.assign(s, { status: 'landed', body: 'moon', r: vec(sim.system.moon.radius), v: vec() });
+  assert.ok(track(records, sim, 'flying'));
+  assert.equal(records.landings.moon, 1);
+  assert.ok(plantFlag(records, sim));
+  assert.ok(!plantFlag(records, sim), 'only one flag per spot');
+  assert.deepEqual(readRecords(JSON.parse(JSON.stringify(records))), records);
+  assert.deepEqual(readRecords({ flags: [{ body: 'x' }], height: -5 }), emptyRecords());
+});
+
+test('the builder says how far a design gets', () => {
+  assert.match(reach(designStats(catalog, MOON_SHIP)), /Mond/);
+  assert.match(reach([{ twr: 0.5, deltaV: 9000 }]), /Hebt nicht ab/);
 });

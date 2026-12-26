@@ -22,6 +22,25 @@ export function createMenu(entries) {
   };
 }
 
+export function createRecords(records) {
+  const dialog = sheet();
+  return {
+    open() {
+      const r = records();
+      const rows = [
+        ['Starts', r.launches], ['Landungen Heimat', r.landings.home], ['Landungen Mond', r.landings.moon],
+        ['Andockmanöver', r.dockings], ['Abstürze', r.crashes], ['Größte Höhe über der Heimat', distance(r.height)],
+        ['Höchstes Tempo', `${Math.round(r.speed).toLocaleString('de-DE')} m/s`], ['Gesetzte Flaggen (3D)', r.flags.length],
+      ];
+      dialog.replaceChildren(title('Rekorde'),
+        element('dl', { className: 'records' }, ...rows.flatMap(([name, value]) =>
+          [element('dt', { textContent: name }), element('dd', { textContent: String(value) })])),
+        button('Schließen', () => dialog.close()));
+      dialog.showModal();
+    },
+  };
+}
+
 export function createMissionLog({ missions, done }) {
   const dialog = sheet();
   return {

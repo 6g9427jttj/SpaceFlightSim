@@ -1,7 +1,7 @@
 // Ship builder and options.
 import { TEXT_SIZES, textSize, cycleTextSize, reducedMotion, toggleMotion } from './settings.js';
 import { equipment } from '../core/power.js';
-import { checkDesign, designStats, toCells, rowsOf, GRID, STARTER, MOON_SHIP } from '../core/design.js';
+import { checkDesign, designStats, reach, toCells, rowsOf, GRID, STARTER, MOON_SHIP } from '../core/design.js';
 
 export const element = (tag, props = {}, ...children) => {
   const node = Object.assign(document.createElement(tag), props);
@@ -85,8 +85,9 @@ export function createBuilder(catalog, { design, launch, library }) {
     const problems = checkDesign(catalog, cells);
     const info = problems.length
       ? problems.map((p) => element('p', { className: 'problem', textContent: p }))
-      : designStats(catalog, cells).map((s, i) => element('p', {
-        textContent: `Stufe ${i + 1}: ${Math.round(s.deltaV)} m/s · Schub/Gewicht ${s.twr.toFixed(2)}` }));
+      : [...designStats(catalog, cells).map((s, i) => element('p', {
+        textContent: `Stufe ${i + 1}: ${Math.round(s.deltaV)} m/s · Schub/Gewicht ${s.twr.toFixed(2)}` })),
+      element('p', { textContent: reach(designStats(catalog, cells)) })];
     dialog.replaceChildren(
       element('h2', { textContent: 'Raketenbau' }),
       element('p', { textContent: 'Teil wählen, dann ins Raster tippen. Ein belegtes Feld antippen entfernt das Teil. Ein Trennerring beendet eine Stufe.' }),

@@ -81,5 +81,9 @@ Seit Dezember 2026 wird an der 3D-Version weitergebaut. Zusätzlich zur 2D-Versi
 - [x] Haupttriebwerk, Düsengastank und Raketenspitze (auch in 2D)
 - [x] Entwürfe unter eigenem Namen speichern („Meine Schiffe“, auch in 2D)
 - [x] Sichtbare Stufentrennung, Startplatz, Sonne, Atmosphärensaum, Abgasrauch
+- [x] Landehilfe: Zeit bis zum Aufschlag, Bremshöhe, Sinktempo (auch in 2D); in 3D Ringe am Boden
+- [x] Anflughilfe zum Andocken: Abstand zur Achse als Text (auch in 2D), in 3D farbige Ringe vor dem Port
+- [x] Baukasten zeigt, wie weit ein Entwurf reicht (auch in 2D), in 3D mit Farben je Stufe
+- [x] Rekorde (auch in 2D), Flaggen setzen mit Taste 7 und Mondkrater (3D)
 
 Was davon wo steht und wie es nach 2D übernommen werden kann: [docs/features.md](docs/features.md).

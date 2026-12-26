@@ -113,6 +113,20 @@ export function checkDesign(catalog, design) {
 
 export const designCatalog = (catalog, design) => ({ ...catalog, starterRocket: toStages(catalog, design) });
 
+// Rough total delta-v in m/s needed from the launch pad, biggest goal first.
+export const REACH = [
+  [6500, 'zum Mond und zurück'], [5400, 'für eine Mondlandung'], [4300, 'für einen Mondvorbeiflug'],
+  [3400, 'für eine Umlaufbahn'],
+];
+
+// One line about how far a ship with these stage figures gets. An estimate only.
+export function reach(stats) {
+  if (!(stats[0]?.twr > 1)) return 'Hebt nicht ab: Schub kleiner als Gewicht';
+  const total = stats.reduce((sum, s) => sum + s.deltaV, 0);
+  const goal = REACH.find(([need]) => total >= need);
+  return `${Math.round(total).toLocaleString('de-DE')} m/s: reicht etwa ${goal?.[1] ?? 'nur für kurze Hüpfer'}`;
+}
+
 // Delta-v and thrust-to-weight for each stage, first stage first.
 export function designStats(catalog, design) {
   const stages = createStages(designCatalog(catalog, design));

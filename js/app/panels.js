@@ -1,10 +1,12 @@
 // Panels that both versions share: context actions, maneuver node, missions, station.
 import { nodeVector, adjustNode, nodeToApsis, nodeToPlane, planeAngle, addNode } from '../core/node.js';
 import { moonNormal } from '../core/bodies.js';
-import { target, targetIds, closestApproach, hasPart, DOCK } from '../core/station.js';
+import { target, targetIds, closestApproach, dockingGuide, hasPart, DOCK } from '../core/station.js';
+import { landing } from '../core/landing.js';
+import { flagProblem } from '../core/records.js';
 import { parkProblem } from '../core/fleet.js';
 import { link, powered } from '../core/power.js';
-import { heatLimit, shieldCover, CHUTE } from '../core/sim.js';
+import { heatLimit, shieldCover, CHUTE, LIMITS } from '../core/sim.js';
 import { period } from '../core/orbit.js';
 import { len, dot, sub, unit, cross3 } from '../core/vec.js';
 import { distance } from '../ui/hud.js';
@@ -26,7 +28,7 @@ const setText = (node, text) => { if (node.textContent !== text) node.textConten
 
 export const isNarrow = () => window.matchMedia('(pointer: coarse), (max-width: 700px)').matches;
 
-export function createPanels({ sim, missions, done, threeD, basis }) {
+export function createPanels({ sim, missions, done, records, threeD, basis }) {
   const actions = html(`<nav class="actions">
     <button type="button" data-key="KeyB">Knoten</button>
     <button type="button" data-key="KeyP">Schirm</button>
@@ -36,6 +38,7 @@ export function createPanels({ sim, missions, done, threeD, basis }) {
     <button type="button" data-key="KeyC">Ziel</button>
     <button type="button" data-key="Digit5">Steuern</button>
     <button type="button" data-key="Digit4">Parken</button>
+    <button type="button" data-key="Digit7">Flagge</button>
   </nav>`);
   const tools = html(`<div class="tools">
     <button type="button" data-open="builder">Raketenbau</button>
@@ -122,6 +125,7 @@ export function createPanels({ sim, missions, done, threeD, basis }) {
     // A parked craft around another body can still be taken over.
     show('Digit5', Boolean(near?.craft));
     show('Digit4', !parkProblem(system, s));
+    show('Digit7', threeD && !flagProblem(records(), sim()));
     renderMission();
 
     node.hidden = !s.node;
@@ -152,11 +156,12 @@ export function createPanels({ sim, missions, done, threeD, basis }) {
       const offsets = axes.map(([label, axis]) =>
         `${label} ${dot(near.offset, axis).toFixed(1)} m, ${dot(near.velocity, axis).toFixed(2)} m/s`).join('\n');
       const lines = [`${near.name}: ${distance(near.distance)} · ${near.speed.toFixed(2)} m/s`, offsets];
-      if (flying) lines.push(`Nächste Annäherung ${distance(approach.distance)} in ${clock(approach.t - s.time)}`);
-      if (near.distance < 500 && !near.craft?.status?.startsWith('landed')) {
-        const off = Math.acos(Math.min(1, dot(axes[0][1], unit(near.at.v)))) * (180 / Math.PI);
-        lines.push(`Ausrichtung ${off.toFixed(0)}° · Andocken: ${DOCK.distance} m, ${DOCK.speed} m/s, ${Math.round(DOCK.angle * 180 / Math.PI)}°`);
-      }
+      const guide = near.distance < 500 && flying && dockingGuide(system, s, axes[0][1]);
+      if (guide) {
+        const mark = (ok) => (ok ? '✓' : '✗');
+        lines.push(`Anflug: ${guide.along.toFixed(1)} m voraus · ${guide.lateral.toFixed(1)} m daneben ${mark(guide.lateral <= 1.5)}`,
+          `Ausrichtung ${(guide.angle * 180 / Math.PI).toFixed(0)}° ${mark(guide.angle <= DOCK.angle)} · Tempo ${mark(guide.slow)}`);
+      } else if (flying) lines.push(`Nächste Annäherung ${distance(approach.distance)} in ${clock(approach.t - s.time)}`);
       if (!hasPart(s, 'port') || (near.craft && !hasPart(near.craft, 'port'))) lines.push('Ohne Kopplungsstutzen an beiden kein Andocken.');
       if (s.fine) lines.push('Feindüsen aktiv');
       setText(station.querySelector('p'), lines.join('\n'));
@@ -172,6 +177,21 @@ export function createPanels({ sim, missions, done, threeD, basis }) {
       }
     }
     if (s.chute > 0) notes.push('Fallschirm offen');
+    const down = landing(system, s);
+    let brakeNow = false;
+    if (down) {
+      if (down.height < 300) {
+        notes.push(`Sinken ${(-down.vertical).toFixed(1)} m/s (bis ${LIMITS.vertical}) · seitlich ${down.sideways.toFixed(1)} m/s (bis ${LIMITS.sideways})`);
+      } else notes.push(`Aufschlag in ${clock(down.time)}`);
+      // With an open parachute the air does the braking.
+      if (!s.chute && (down.impact > LIMITS.vertical || down.sideways > LIMITS.sideways)) {
+        if (air && hasPart(s, 'chute')) {
+          notes.push(height < CHUTE.altitude ? 'Fallschirm öffnen!' : `Fallschirm unter ${distance(CHUTE.altitude)} öffnen`);
+        } else if (!Number.isFinite(down.brake)) notes.push('Schub reicht nicht zum Bremsen');
+        else if (height < down.brake * 1.2 + 50) { notes.push('Jetzt bremsen!'); brakeNow = true; }
+        else notes.push(`Bremsen ab ${distance(down.brake * 1.2 + 50)}`);
+      }
+    }
     if (!powered(s)) notes.push('Batterie leer: keine Steuerung');
     if (s.node && !link(sim())) notes.push('Keine Funkverbindung');
     if (s.status === 'docked') {
@@ -181,7 +201,7 @@ export function createPanels({ sim, missions, done, threeD, basis }) {
     }
     extra.hidden = !notes.length;
     setText(extra, notes.join(' · '));
-    extra.classList.toggle('danger', s.heat > 0.7 * heatLimit(sim()));
+    extra.classList.toggle('danger', brakeNow || s.heat > 0.7 * heatLimit(sim()));
   }
 
   function newNode() {

@@ -1,7 +1,7 @@
 // The 3D ship builder: drag parts from the shelf onto the ship, where they snap on.
 import * as THREE from '../../vendor/three/three.min.js';
 import { element, button } from '../app/dialogs.js';
-import { checkDesign, designStats, toCells, rowsOf, CELL_WIDTH, STARTER, MOON_SHIP } from '../core/design.js';
+import { checkDesign, designStats, reach, toStages, toCells, rowsOf, CELL_WIDTH, STARTER, MOON_SHIP } from '../core/design.js';
 import { CENTRE, mirrored, occupant, openSpots, snap, insertPair, remove, moduleAbove, move } from '../core/assembly.js';
 import { equipment } from '../core/power.js';
 import { totalMass, createStages } from '../core/vessel.js';
@@ -9,6 +9,7 @@ import { partPieces, legsAround, merge, partMaterial } from './models.js';
 
 const EMPTY_ROW = 1.6;
 const number = (n) => Math.round(n).toLocaleString('de-DE');
+const STAGE_COLOURS = ['#6bff9e', '#ffd166', '#6fe3ff', '#e08bff'];
 
 export function createBuilder(catalog, { design, launch, library }) {
   const canvas = element('canvas', { className: 'stage3d' });
@@ -25,7 +26,7 @@ export function createBuilder(catalog, { design, launch, library }) {
   let cells = [], undo = [], redo = [];
   let held = null, selected = null, symmetry = true, whole = false, note = '';
   let drag = null; // { id, group, origin, target, moved }
-  let renderer, scene, camera, ghost, marks, ship, ring;
+  let renderer, scene, camera, ghost, marks, ship, ring, bands;
   let floor = [0];
   const view = { yaw: 0.35, y: 9, distance: 34 };
   const material = partMaterial();
@@ -79,7 +80,8 @@ export function createBuilder(catalog, { design, launch, library }) {
     ship = new THREE.Group();
     ring = new THREE.Box3Helper(new THREE.Box3(), 0xffd166);
     marks = new THREE.Group();
-    scene.add(ship, ring, marks);
+    bands = new THREE.Group();
+    scene.add(ship, ring, marks, bands);
     makeThumbs();
     new ResizeObserver(resize).observe(canvas);
   }
@@ -155,6 +157,23 @@ export function createBuilder(catalog, { design, launch, library }) {
       ship.add(mesh);
     }
     highlight();
+  }
+
+  // A coloured bar beside the ship for the height of every stage.
+  function showBands() {
+    for (const band of bands.children) { band.geometry.dispose(); band.material.dispose(); }
+    bands.clear();
+    const stages = toStages(catalog, cells);
+    if (stages.length < 2) return;
+    const left = Math.min(...cells.map((c) => worldX(c.x, c.id))) - 2.4;
+    stages.forEach((parts, i) => {
+      const low = floor[Math.min(...parts.map((c) => c.y))];
+      const high = floor[Math.max(...parts.map((c) => c.y + rowsOf(catalog, c.id)))];
+      const band = new THREE.Mesh(new THREE.BoxGeometry(0.3, Math.max(0.2, high - low - 0.15), 0.3),
+        new THREE.MeshBasicMaterial({ color: STAGE_COLOURS[i % STAGE_COLOURS.length] }));
+      band.position.set(left, (low + high) / 2, 0);
+      bands.add(band);
+    });
   }
 
   function highlight() {
@@ -464,11 +483,18 @@ export function createBuilder(catalog, { design, launch, library }) {
     }
     if (problems.length) lines.push(...problems.map((p) => element('p', { className: 'problem', textContent: p })));
     else {
-      lines.push(...designStats(catalog, cells).map((s, i) => element('p', {
-        className: s.twr < 1 && i === 0 ? 'problem' : '',
-        textContent: `Stufe ${i + 1}: ${number(s.deltaV)} m/s · Schub/Gewicht ${s.twr.toFixed(2)}`,
-      })));
+      const stats = designStats(catalog, cells);
+      lines.push(...stats.map((s, i) => {
+        const line = element('p', {
+          className: s.twr < 1 && i === 0 ? 'problem' : '',
+          textContent: `Stufe ${i + 1}: ${number(s.deltaV)} m/s · Schub/Gewicht ${s.twr.toFixed(2)}`,
+        });
+        if (stats.length > 1) line.style.borderLeft = `4px solid ${STAGE_COLOURS[i % STAGE_COLOURS.length]}`;
+        line.style.paddingLeft = stats.length > 1 ? '4px' : '';
+        return line;
+      }), element('p', { className: 'reach', textContent: reach(stats) }));
     }
+    if (renderer) showBands();
     info.replaceChildren(...lines);
     const id = selected?.id ?? held;
     hint.textContent = note || (id ? describe(id) : 'Teil antippen oder aus dem Regal ziehen');

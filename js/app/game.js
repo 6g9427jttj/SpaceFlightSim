@@ -16,7 +16,8 @@ import { createHud } from '../ui/hud.js';
 import { save, load, exportData, importData } from '../storage/saves.js';
 import { createPanels } from './panels.js';
 import { createBuilder, createOptions } from './dialogs.js';
-import { createMenu, createMissionLog, createFleet } from './screens.js';
+import { createMenu, createMissionLog, createFleet, createRecords } from './screens.js';
+import { readRecords, track, flagProblem, plantFlag } from '../core/records.js';
 import { apply as applySettings } from './settings.js';
 import { createLibrary } from './library.js';
 import { createBindings } from './bindings.js';
@@ -38,7 +39,10 @@ export async function startGame(view) {
   const slot = (name) => `${prefix}${name}`;
   const doneKey = `spaceflightsim.${prefix}missions`;
   const designKey = `spaceflightsim.${prefix}design`;
+  const recordsKey = `spaceflightsim.${prefix}records`;
   let done = read(doneKey, []);
+  let records = readRecords(read(recordsKey, null));
+  let recordsDirty = false;
   let design = read(designKey, STARTER);
   design = checkDesign(catalog, design).length ? STARTER : toCells(catalog, design);
 
@@ -53,12 +57,12 @@ export async function startGame(view) {
   const sound = createSound();
   const bindings = createBindings(`spaceflightsim.${prefix}bindings`);
   const panels = createPanels({
-    sim: () => sim, missions, done: () => done, threeD: view.threeD, basis: view.basis,
+    sim: () => sim, missions, done: () => done, records: () => records, threeD: view.threeD, basis: view.basis,
   });
 
   const loopClock = createClock();
   let path = [], preview = null;
-  let predictedAt = 0, hudAt = 0, savedAt = performance.now(), checkedAt = 0, last = performance.now();
+  let predictedAt = 0, hudAt = 0, recordsAt = 0, savedAt = performance.now(), checkedAt = 0, last = performance.now();
   let previous = snapshot();
   let message = '';
 
@@ -123,6 +127,14 @@ export async function startGame(view) {
       steer(id);
     },
     Escape: () => menu.open(),
+    Digit7: () => {
+      if (!view.threeD) return;
+      const problem = flagProblem(records, sim);
+      if (problem) return say(problem);
+      plantFlag(records, sim);
+      write(recordsKey, records);
+      say('Flagge gesetzt');
+    },
     Digit6: () => transferFuel(sim, 500, true),
     ...view.actions({ restart, restore: () => restoreFrom('auto') }),
   };
@@ -148,10 +160,11 @@ export async function startGame(view) {
   });
   const options = createOptions({
     actions: [...view.keyList, ['KeyC', 'Ziel wählen'], ['Digit4', 'Schiff parken'], ['Digit5', 'Ziel steuern'],
-      ['Digit6', 'Treibstoff geben']],
+      ['Digit6', 'Treibstoff geben'], ...(view.threeD ? [['Digit7', 'Flagge setzen']] : [])],
     bindings, sound,
   });
   const log = createMissionLog({ missions, done: () => done });
+  const board = createRecords(() => records);
   const fleet = createFleet({
     sim: () => sim,
     aim(id) { sim.state.selected = id; },
@@ -163,6 +176,7 @@ export async function startGame(view) {
   });
   const menu = createMenu(() => [
     ['Missionslog', log.open],
+    ['Rekorde', board.open],
     [`Flotte (${sim.state.fleet.length})`, fleet.open],
     ['Raketenbau', builder.open],
     ['Optionen', options.open],
@@ -191,6 +205,7 @@ export async function startGame(view) {
       return;
     }
     done = read(doneKey, []);
+    records = readRecords(read(recordsKey, null));
     const saved = read(designKey, STARTER);
     design = checkDesign(catalog, saved).length ? STARTER : toCells(catalog, saved);
     if (!restoreFrom('auto')) restart();
@@ -206,7 +221,9 @@ export async function startGame(view) {
   createTouchControls(document.body, keys);
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && sim.state.status !== 'crashed') save(sim, slot('auto'));
+    if (!document.hidden) return;
+    if (recordsDirty) write(recordsKey, records);
+    if (sim.state.status !== 'crashed') save(sim, slot('auto'));
   });
 
   // Time warp must not jump past the station.
@@ -254,6 +271,13 @@ export async function startGame(view) {
     }
 
     const s = sim.state;
+    const changed = ticks > 0 && track(records, sim, before);
+    recordsDirty ||= changed;
+    if (recordsDirty && (s.status !== before || now - recordsAt > 5000)) {
+      recordsAt = now;
+      recordsDirty = false;
+      write(recordsKey, records);
+    }
     if (s.status !== before) {
       predictedAt = 0;
       if (s.status === 'landed' || s.status === 'docked') save(sim, slot('auto'));
@@ -301,7 +325,7 @@ export async function startGame(view) {
     // The prediction is refreshed 10 times a second; the first leg must start at the ship now.
     if (path[0]?.orbit.body === s.body && shown.body === s.body) path[0].state = { r: shown.r, v: s.v };
     // Behind the 3D builder there is no need to draw the flight.
-    if (!builder.isOpen) view.draw(sim, shown, path, { preview, others: others(shown) });
+    if (!builder.isOpen) view.draw(sim, shown, path, { preview, others: others(shown), flags: records.flags });
     // Text read-outs 15 times a second are plenty.
     if (now - hudAt > 66 || s.status !== before) {
       hudAt = now;

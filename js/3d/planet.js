@@ -44,6 +44,27 @@ const fragmentShader = `
     float blur = clamp(length(fwidth(p)) * 2.0, 0.0, 1.0);
     return mix(noise(p), 0.5, blur);
   }
+  // Craters on a grid of cells: brightness to add, from a dark floor, a rim and the sunlit wall.
+  float craters(vec3 p, vec3 up) {
+    float blur = length(fwidth(p)) * 1.5;
+    if (blur >= 1.0) return 0.0;
+    vec3 base = floor(p - 0.5);
+    float value = 0.0;
+    for (int i = 0; i < 8; i++) {
+      vec3 cell = base + vec3(i & 1, (i >> 1) & 1, (i >> 2) & 1);
+      vec3 centre = cell + vec3(hash(cell + 1.7), hash(cell + 9.2), hash(cell + 4.4));
+      float size = 0.12 + 0.26 * hash(cell + 2.9);
+      vec3 q = p - centre;
+      float r = length(q) / size;
+      if (r >= 1.25) continue;
+      vec3 out_ = q - up * dot(q, up);
+      float facing = dot(out_ / max(length(out_), 0.001), sun - up * dot(sun, up));
+      float wall = smoothstep(0.35, 0.85, r) * (1.0 - smoothstep(0.9, 1.05, r));
+      float rim = smoothstep(0.85, 1.0, r) * (1.0 - smoothstep(1.0, 1.25, r));
+      value += -0.07 * (1.0 - smoothstep(0.7, 0.95, r)) - 0.2 * facing * wall + rim * (0.09 + 0.08 * facing);
+    }
+    return value * (1.0 - blur);
+  }
   void main() {
     #include <logdepthbuf_fragment>
     vec3 d = normalize(vDirection);
@@ -52,7 +73,8 @@ const fragmentShader = `
                  + (octave(d * radius / 6.0) - 0.5) * 0.25;
     vec3 color;
     if (moon > 0.5) {
-      color = vec3(0.42, 0.43, 0.46) * (0.75 + 0.5 * land) - 0.12 * smoothstep(0.62, 0.7, octave(d * 40.0));
+      color = vec3(0.42, 0.43, 0.46) * (0.75 + 0.5 * land)
+            + craters(d * radius / 20000.0, d) + 0.8 * craters(d * radius / 2500.0, d) + 0.6 * craters(d * radius / 160.0, d);
     } else {
       // The launch site at +Y is always dry land.
       land = mix(land, 0.57, smoothstep(0.985, 1.0, d.y));

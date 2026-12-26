@@ -25,7 +25,7 @@ export function load(sim, slot) {
 }
 
 // A file holds everything one version keeps: saves, missions, ship design and keys.
-const NAMES = ['auto', '1', '2', '3', 'missions', 'design', 'ships', 'bindings'];
+const NAMES = ['auto', '1', '2', '3', 'missions', 'design', 'ships', 'records', 'bindings'];
 const SLOTS = ['auto', '1', '2', '3'];
 
 export function exportData(prefix) {

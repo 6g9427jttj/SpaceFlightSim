@@ -62,6 +62,19 @@ Gemessen auf einem Entwicklungsrechner: Die Simulation braucht rund 5 µs je Sch
 
 Auf echten Telefonen ist die Bildrate noch nicht gemessen.
 
+## Landehilfe, Anflughilfe, Rekorde
+
+| Funktion | Regeln | 3D-Darstellung | Stand in 2D | Zum Nachziehen |
+| --- | --- | --- | --- | --- |
+| Landehilfe | `core/landing.js`: nur im Sinkflug auf einer Bahn, die den Boden trifft (unter 8 km mit, unter 30 km ohne Atmosphäre). Zeit bis zum Aufschlag, Bremshöhe mit vollem Schub entgegen der Flugrichtung (mit 20 % + 50 m Reserve angezeigt), unter 300 m Sink- und Seitentempo | Ring unter dem Schiff (grün: sanft genug, gelb: zu schnell, rot: zu schnell und unter 100 m), zweiter Ring am berechneten Aufschlagpunkt | Text vorhanden | Ringe auf dem Canvas |
+| Anflughilfe | `dockingGuide` in `core/station.js`: Abstand längs und quer zur Port-Achse, Ausrichtung, Tempo (ab 500 m) | Sechs Ringe vor dem Port: grün richtig, gelb schief, rot zu schnell | Text vorhanden | Linie in den Port zeichnen |
+| Reichweite | `reach` in `core/design.js`: Schätzung aus Delta-v und Schub/Gewicht am Start | Zeile im Baukasten, farbiger Balken je Stufe neben dem Schiff | Zeile vorhanden | Stufenfarben |
+| Rekorde | `core/records.js`: Starts vom Platz, Landungen, Andocken, Abstürze, größte Höhe, höchstes Tempo; je Version getrennt gespeichert, Teil des Dateiexports | Menü „Rekorde“ | vorhanden | |
+| Flaggen | Taste 7 oder Knopf „Flagge“ nach der Landung, nicht am Startplatz, höchstens 20 | Flagge neben dem Schiff | fehlt | Symbol auf dem Canvas |
+| Mondkrater | nur Darstellung | Drei Größen von 20 km bis 100 m im Planeten-Shader | fehlt | |
+
+Die Bremshöhe ist eine Rechnung ohne Luftwiderstand und ohne den Treibstoffverbrauch; sie liegt eher zu hoch als zu niedrig.
+
 ## Gemeinsame Funktionen (2D und 3D)
 
 Orbitalmechanik mit zwei Himmelskörpern, Stufen, Treibstoff, Atmosphäre und Fallschirm, Manöverknoten, Zeitraffer, Station und Andocken, geparkte Schiffe und Flotte, Strom und Funk, Missionen, Spielstände und Dateiexport, Tastenbelegung, Gamepad, Ton, Offline-Betrieb. Die Liste mit Bedienung steht in der [README](../README.md).

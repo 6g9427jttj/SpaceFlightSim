@@ -1,5 +1,5 @@
 // Things to meet in space: the station and craft parked earlier, and docking with them.
-import { vec, polar, sub, len, dot, unit } from './vec.js';
+import { vec, polar, sub, scale, len, dot, unit } from './vec.js';
 import { propagate } from './orbit.js';
 
 export const STATION = 'station';
@@ -65,6 +65,18 @@ export function canDock(system, s, forward) {
   if (!t || t.distance > DOCK.distance || t.speed > DOCK.speed || !hasPart(s, 'port')) return false;
   if (t.craft && (t.craft.status === 'landed' || !hasPart(t.craft, 'port'))) return false;
   return Math.acos(Math.min(1, dot(forward, unit(t.at.v)))) <= DOCK.angle;
+}
+
+// How the ship sits on the line into the target's port, or null if the two cannot dock.
+export function dockingGuide(system, s, forward) {
+  const t = target(system, s);
+  if (!t || !hasPart(s, 'port') || (t.craft && (t.craft.status === 'landed' || !hasPart(t.craft, 'port')))) return null;
+  const axis = unit(t.at.v);
+  const along = dot(t.offset, axis); // how far the ship is behind the port
+  const lateral = len(sub(t.offset, scale(axis, along)));
+  const angle = Math.acos(Math.max(-1, Math.min(1, dot(forward, axis))));
+  return { id: t.id, distance: t.distance, along, lateral, angle, speed: t.speed,
+    aligned: lateral <= 1.5 && angle <= DOCK.angle, slow: t.speed <= DOCK.speed };
 }
 
 // Smallest distance to a target within the next orbit: { distance, t }.

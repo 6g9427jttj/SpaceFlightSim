@@ -160,3 +160,6 @@ dialog.builder3d[open] { display: flex; flex-direction: column; }
 .naming { margin-bottom: 0.5rem; }
 .naming input { flex: 1; min-width: 0; font: inherit; padding: 4px 8px; color: inherit; background: #131b33;
   border: 1px solid rgb(255 255 255 / 18%); border-radius: 6px; user-select: text; -webkit-user-select: text; }
+.builder3d .info .reach { margin-top: 2px; color: #9fd8ff; }
+.records { display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; margin: 0 0 0.75rem; }
+.records dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }

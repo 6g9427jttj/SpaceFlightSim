@@ -4,6 +4,10 @@ import { vec, add, sub, scale, len, unit, cross3, dot } from '../core/vec.js';
 import { rotate, fromAxis, turnTowards } from '../core/quat.js';
 import { bodyState } from '../core/bodies.js';
 import { frame3 } from '../core/orbit3.js';
+import { dockingGuide } from '../core/station.js';
+import { landing } from '../core/landing.js';
+import { LIMITS } from '../core/sim.js';
+import { box, rod, merge, partMaterial } from './models.js';
 import { createPlanet } from './planet.js';
 import { createShip, createStation } from './ship.js';
 import { createExplosion, createDiscard } from './explosion.js';
@@ -71,6 +75,47 @@ export function createScene(canvas, system, catalog) {
   const stationOrbit = line(0x3b6f8f);
   const moonOrbit = line(0x555b6e);
   const landingRing = line(0x6bff9e);
+  const spotRing = line(0xffd166);
+  // Rings in front of the target port: fly through them with the nose.
+  const guideRings = [4, 12, 22, 34, 48, 64].map((back) => ({ back, line: line(0x6bff9e) }));
+  const SAFE = 0x6bff9e, CARE = 0xffd166, DANGER = 0xff6b5e;
+
+  const flagGeometry = merge([{ pieces: [
+    rod([0, 0, 0], [0, 3.2, 0], 0.07, 0xaab3c5),
+    box(1.3, 0.8, 0.05, 0xd9772f, [0.7, 2.75, 0]),
+  ] }]);
+  const flagMaterial = partMaterial({ emissive: 0x222222 });
+  const flagMeshes = [];
+  function drawFlags(flags, time, eye, relative) {
+    while (flagMeshes.length < flags.length) {
+      const mesh = new THREE.Mesh(flagGeometry, flagMaterial);
+      scene.add(mesh);
+      flagMeshes.push(mesh);
+    }
+    flagMeshes.forEach((mesh, i) => {
+      const flag = flags[i];
+      mesh.visible = false;
+      if (!flag || view === 'map') return;
+      const up = unit(flag.r);
+      let side = cross3(up, vec(0, 0, 1));
+      if (len(side) < 0.1) side = cross3(up, vec(1, 0, 0));
+      // Beside the ship that planted it, not inside.
+      const at = add(bodyState(system, flag.body, time).r, add(flag.r, scale(unit(side), 6)));
+      if (len(sub(at, eye)) > 5000) return;
+      mesh.visible = true;
+      mesh.quaternion.setFromUnitVectors(from, toThree(aim, up));
+      toThree(mesh.position, relative(at));
+    });
+  }
+
+  // A circle lying across `normal`.
+  function setCircle(object, centre, normal, radius, relative) {
+    let e1 = cross3(normal, vec(0, 0, 1));
+    if (len(e1) < 0.1) e1 = cross3(normal, vec(1, 0, 0));
+    e1 = unit(e1);
+    const e2 = cross3(normal, e1);
+    setLine(object, (f) => relative(add(centre, add(scale(e1, radius * Math.cos(f * Math.PI * 2)), scale(e2, radius * Math.sin(f * Math.PI * 2))))), 48);
+  }
 
   // Points are stored relative to an anchor, so a line need not be rebuilt when the camera moves.
   function setLine(object, pointAt, count = POINTS) {
@@ -248,13 +293,15 @@ export function createScene(canvas, system, catalog) {
       scene.remove(p.ship.group, p.dot);
       parked.delete(id);
     }
-    let aimed = null;
+    let aimed = null, approach = null;
+    const guide = view !== 'map' && state.status === 'flying' ? dockingGuide(system, state, rotate(state.q, vec(0, 1))) : null;
     for (const o of extra.others) {
       const centre = bodyState(system, o.body, shown.time).r;
       const pro = o.landed ? null : unit(o.v);
       const port = o.landed ? o.r : add(o.r, scale(pro, ship.height));
       const color = o.selected ? 0xffd166 : 0x8fd3ff;
       if (o.selected && !o.landed) aimed = o;
+      if (guide && guide.id === o.id && guide.distance < 500) approach = { port: add(centre, port), axis: pro };
       let marker = stationDot;
       if (!o.stages) {
         toThree(station.position, relative(add(centre, port)));
@@ -368,14 +415,36 @@ export function createScene(canvas, system, catalog) {
     shipDot.visible = view === 'map';
     toThree(shipDot.position, relative(shipAt));
 
-    // A ring straight below the ship helps with landing.
-    const altitude = len(shown.r) - system[shown.body].radius;
-    landingRing.visible = false;
-    if (view !== 'map' && state.status === 'flying' && altitude < 3000) {
-      const e1 = unit(cross3(up, heading)), e2 = cross3(up, e1);
-      const foot = add(host, scale(up, system[shown.body].radius + 0.2 + altitude * 0.002));
-      setLine(landingRing, (f) => relative(add(foot, add(scale(e1, 6 * Math.cos(f * Math.PI * 2)), scale(e2, 6 * Math.sin(f * Math.PI * 2))))), 48);
+    // A ring straight below the ship helps with landing: green once slow enough to touch down.
+    const radius = system[shown.body].radius;
+    const altitude = len(shown.r) - radius;
+    landingRing.visible = spotRing.visible = false;
+    if (view !== 'map' && state.status === 'flying') {
+      const vertical = dot(shown.v, up);
+      const safe = vertical >= -LIMITS.vertical && len(sub(shown.v, scale(up, vertical))) <= LIMITS.sideways;
+      if (altitude < 3000) {
+        landingRing.material.color.set(safe ? SAFE : altitude < 100 ? DANGER : CARE);
+        setCircle(landingRing, add(host, scale(up, radius + 0.2 + altitude * 0.002)), up, 6, relative);
+      }
+      // A second ring where the ship will hit the ground if nothing changes.
+      const down = landing(system, state);
+      if (down && down.height > 30) {
+        const normal = unit(down.spot);
+        const far = len(sub(add(host, down.spot), eye));
+        setCircle(spotRing, add(host, scale(normal, radius + 0.5 + far * 0.002)), normal, Math.max(8, far * 0.012), relative);
+      }
     }
+
+    if (guide) {
+      const color = !guide.slow ? DANGER : guide.aligned ? SAFE : CARE;
+      for (const ring of guideRings) {
+        if (!approach) break;
+        ring.line.material.color.set(color);
+        setCircle(ring.line, sub(approach.port, scale(approach.axis, ring.back)), approach.axis, 1.5 + ring.back * 0.05, relative);
+      }
+    }
+    if (!approach) for (const ring of guideRings) ring.line.visible = false;
+    drawFlags(extra.flags ?? [], shown.time, eye, relative);
 
     renderer.render(scene, camera);
   }
