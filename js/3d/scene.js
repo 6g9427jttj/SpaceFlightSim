@@ -230,11 +230,14 @@ export function createScene(canvas, system, catalog) {
     const body = system[leg.orbit.body];
     const centre = bodyState(system, body.id, Math.max(time, leg.from)).r;
     const key = leg.key ?? leg;
-    if (object.userData.key === key) {
-      if (!object.userData.drawn) return null;
+    const known = object.userData.key === key ? object.userData.drawn : undefined;
+    // The points are densest where the ship was, so the line is drawn anew once it has moved on.
+    const moved = known ? known.shape.nuOf(leg.state.r) - known.from : 0;
+    if (known === null) return null;
+    if (known && Math.abs(Math.atan2(Math.sin(moved), Math.cos(moved))) < 0.01) {
       object.visible = true;
       toThree(object.position, relative(centre));
-      return { ...object.userData.drawn, centre, at: (nu) => relative(add(centre, object.userData.drawn.shape.at(nu))) };
+      return { ...known, centre, at: (nu) => relative(add(centre, known.shape.at(nu))) };
     }
     object.userData = { key, drawn: null };
     const shape = frame3(body.mu, leg.state.r, leg.state.v);
@@ -248,7 +251,8 @@ export function createScene(canvas, system, catalog) {
     // Points crowd towards both ends, so the line stays smooth next to the ship.
     setLine(object, (f) => shape.at(from + (to - from) * (f - (0.98 * Math.sin(2 * Math.PI * f)) / (2 * Math.PI))));
     toThree(object.position, relative(centre));
-    object.userData.drawn = { body, shape, event };
+    // Where the ship is on the new line, which may be clipped on an open path.
+    object.userData.drawn = { body, shape, event, from: shape.nu };
     return { body, centre, shape, event, at };
   }
 
@@ -256,11 +260,11 @@ export function createScene(canvas, system, catalog) {
   function adapt(elapsed) {
     if (elapsed > 0.25) return;
     spent += elapsed;
-    if (++frames < 90) return;
+    if (++frames < 60) return;
     const mean = spent / frames;
     spent = frames = 0;
-    if (mean > 1 / 40 && ratio > 1) {
-      ratio = Math.max(1, ratio - 0.25);
+    if (mean > 1 / 40 && ratio > 0.75) {
+      ratio = Math.max(0.75, ratio - 0.25);
       renderer.setPixelRatio(ratio);
       resize();
     }

@@ -55,9 +55,11 @@ Gemessen auf einem Entwicklungsrechner: Die Simulation braucht rund 5 µs je Sch
 
 - Planeten: Das Netz (23 000 Punkte) wird nur neu berechnet, wenn sich die Kamera merklich bewegt hat (vorher jedes Bild, etwa 0,5 ms).
 - Schiff: ein zusammengefügtes Netz statt eines Netzes je Teil.
-- Bahnlinien: neu nur bei neuer Vorhersage.
+- Bahnvorhersage: solange das Schiff nur treibt, wird sie höchstens alle 4 s neu berechnet (vorher 10-mal je Sekunde, je bis 0,6 ms). Die Linie wird erst neu gezeichnet, wenn das Schiff sich merklich weiterbewegt hat.
+- Planeten-Shader: weniger Rechnung bei den Mondkratern und bei Details, die ohnehin verschwimmen. In einer Messung mit Software-Rendering sank die Bildzeit am Mond um rund 19 %, über der Heimat blieb sie gleich.
+- Hinter einem offenen Menü wird nicht neu gezeichnet.
 - Lageanzeige höchstens 30-mal, Textanzeigen 15-mal je Sekunde.
-- Bleibt das Spiel unter 40 Bildern je Sekunde, sinkt die Auflösung schrittweise.
+- Bleibt das Spiel unter 40 Bildern je Sekunde, sinkt die Auflösung schrittweise, bis auf 75 %.
 - Hinter dem offenen Baukasten wird der Flug nicht gezeichnet; der Baukasten zeichnet nur bei Änderungen.
 
 Auf echten Telefonen ist die Bildrate noch nicht gemessen.

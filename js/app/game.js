@@ -66,6 +66,10 @@ export async function startGame(view) {
 
   const loopClock = createClock();
   let path = [], preview = null;
+  // What the path was worked out for: while the ship only coasts it stays the same.
+  let pathOrbit = null, pathNode = '', pathAt = 0;
+  let drawnPaused = false; // nothing moves behind a dialog, one picture is enough
+  window.addEventListener('resize', () => { drawnPaused = false; });
   let predictedAt = 0, hudAt = 0, recordsAt = 0, savedAt = performance.now(), checkedAt = 0, last = performance.now();
   let previous = snapshot();
   let message = '';
@@ -328,8 +332,16 @@ export async function startGame(view) {
     if (now - predictedAt > 100 || (path.length && path[0].orbit.body !== s.body)) {
       predictedAt = now;
       const flying = s.status === 'flying';
-      path = flying ? predict(sim.system, { body: s.body, t: s.time, r: s.r, v: s.v }, s.time) : [];
-      preview = flying ? nodePreview(sim.system, s) : null;
+      const orbit = flying && !thrusting(s) ? s.orbit : null;
+      const node = s.node ? JSON.stringify(s.node) : '';
+      // Looked at again now and then: far events only come into range later.
+      if (!orbit || orbit !== pathOrbit || node !== pathNode || now - pathAt > 4000) {
+        pathOrbit = orbit;
+        pathNode = node;
+        pathAt = now;
+        path = flying ? predict(sim.system, { body: s.body, t: s.time, r: s.r, v: s.v }, s.time) : [];
+        preview = flying ? nodePreview(sim.system, s) : null;
+      }
     }
     if (now - savedAt > 10000 && s.status !== 'crashed') {
       savedAt = now;
@@ -368,7 +380,10 @@ export async function startGame(view) {
     // The prediction is refreshed 10 times a second; the first leg must start at the ship now.
     if (path[0]?.orbit.body === s.body && shown.body === s.body) path[0].state = { r: shown.r, v: s.v };
     // Behind the 3D builder there is no need to draw the flight.
-    if (!builder.isOpen) view.draw(sim, shown, path, { preview, others: others(shown), flags: records.flags });
+    if (!builder.isOpen && !(paused && drawnPaused)) {
+      view.draw(sim, shown, path, { preview, others: others(shown), flags: records.flags });
+      drawnPaused = paused;
+    }
     // Text read-outs 15 times a second are plenty.
     if (now - hudAt > 66 || s.status !== before) {
       hudAt = now;

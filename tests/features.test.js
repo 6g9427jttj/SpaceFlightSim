@@ -561,6 +561,20 @@ test('fast-forward stops short of the next thing to act on', () => {
   assert.equal(nextStop(sim.system, s).label, 'Atmosphäre');
 });
 
+test('fast-forward never carries the ship into the ground', () => {
+  const sim = fresh(spatial);
+  const s = sim.state;
+  const moon = sim.system.moon;
+  // Falling straight at the Moon: first the braking point, then nothing more.
+  Object.assign(s, { status: 'flying', body: 'moon', r: vec(moon.radius + 40000), v: vec(0, 30) });
+  const stop = nextStop(sim.system, s);
+  assert.equal(stop.label, 'Anflug auf den Boden');
+  assert.ok(stop.t > s.time);
+  s.r = vec(moon.radius + 500);
+  s.v = vec(-40, 30);
+  assert.equal(nextStop(sim.system, s), null); // the high point lies behind the impact
+});
+
 test('the warp never jumps past the destination', () => {
   for (const total of [30, 5000, 500000]) {
     let left = total, ticks = 0;

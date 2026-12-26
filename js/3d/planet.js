@@ -42,7 +42,13 @@ const fragmentShader = `
   // Detail finer than a few pixels fades out instead of shimmering.
   float octave(vec3 p) {
     float blur = clamp(length(fwidth(p)) * 2.0, 0.0, 1.0);
-    return mix(noise(p), 0.5, blur);
+    return blur >= 1.0 ? 0.5 : mix(noise(p), 0.5, blur);
+  }
+  // Three random numbers from one cell at the price of little more than one.
+  vec3 hash3(vec3 p) {
+    p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+    p += dot(p, p.yxz + 33.33);
+    return fract((p.xxy + p.yxx) * p.zyx);
   }
   // Craters on a grid of cells: brightness to add, from a dark floor, a rim and the sunlit wall.
   float craters(vec3 p, vec3 up) {
@@ -52,10 +58,11 @@ const fragmentShader = `
     float value = 0.0;
     for (int i = 0; i < 8; i++) {
       vec3 cell = base + vec3(i & 1, (i >> 1) & 1, (i >> 2) & 1);
-      vec3 centre = cell + vec3(hash(cell + 1.7), hash(cell + 9.2), hash(cell + 4.4));
-      float size = 0.12 + 0.26 * hash(cell + 2.9);
-      vec3 q = p - centre;
-      float r = length(q) / size;
+      vec3 random = hash3(cell);
+      vec3 q = p - cell - random;
+      // No crater reaches further than this.
+      if (dot(q, q) >= 0.2257) continue;
+      float r = length(q) / (0.12 + 0.26 * fract(random.x * 7.31 + random.y * 3.17));
       if (r >= 1.25) continue;
       vec3 out_ = q - up * dot(q, up);
       float facing = dot(out_ / max(length(out_), 0.001), sun - up * dot(sun, up));
@@ -80,7 +87,8 @@ const fragmentShader = `
       land = mix(land, 0.57, smoothstep(0.985, 1.0, d.y));
       color = land > 0.52 ? mix(vec3(0.2, 0.45, 0.2), vec3(0.45, 0.4, 0.25), smoothstep(0.6, 0.75, land))
                           : vec3(0.07, 0.25, 0.55);
-      color = mix(color, vec3(0.9), 0.6 * smoothstep(0.55, 0.75, octave(d * 7.0 + 11.0)) * step(2000.0, length(vView)));
+      // Clouds are only seen from a distance.
+      if (dot(vView, vView) > 4.0e6) color = mix(color, vec3(0.9), 0.6 * smoothstep(0.55, 0.75, octave(d * 7.0 + 11.0)));
     }
     float light = 0.25 + 0.75 * max(dot(d, sun), 0.0);
     gl_FragColor = vec4(color * (1.0 + detail) * light, 1.0);
