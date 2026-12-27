@@ -202,7 +202,7 @@ export async function startGame(view) {
   const options = createOptions({
     actions: [...view.keyList, ['KeyC', 'Ziel wählen'], ['Digit4', 'Schiff parken'], ['Digit5', 'Ziel steuern'],
       ['Digit6', 'Treibstoff geben'], ['Digit8', 'Vorspulen'], ['Digit9', 'Fotomodus'], ['Digit0', 'Solarflügel auf/zu'], ...(view.threeD ? [['Digit7', 'Flagge setzen']] : [])],
-    bindings, sound,
+    bindings, sound, threeD: view.threeD,
   });
   const log = createMissionLog({ missions, done: () => done });
   const board = createRecords(() => records);

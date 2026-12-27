@@ -5,6 +5,9 @@ import * as THREE from '../../vendor/three/three.min.js';
 
 const RINGS = 180;
 const SEGMENTS = 128;
+// From farther than this many radii a planet is small enough for every fourth line of the mesh.
+const FAR = 6;
+const COARSE = 4;
 
 const vertexShader = `
   #include <common>
@@ -26,6 +29,7 @@ const fragmentShader = `
   uniform vec3 sun;
   uniform float radius;
   uniform float moon;
+  uniform float fine;
   varying vec3 vDirection;
   varying vec3 vView;
   float hash(vec3 p) {
@@ -76,12 +80,13 @@ const fragmentShader = `
     #include <logdepthbuf_fragment>
     vec3 d = normalize(vDirection);
     float land = 0.55 * octave(d * 3.0) + 0.3 * octave(d * 9.0) + 0.15 * octave(d * 27.0);
-    float detail = (octave(d * radius / 2000.0) - 0.5) * 0.2 + (octave(d * radius / 100.0) - 0.5) * 0.2
-                 + (octave(d * radius / 6.0) - 0.5) * 0.25;
+    float detail = (octave(d * radius / 2000.0) - 0.5) * 0.2 + (octave(d * radius / 100.0) - 0.5) * 0.2;
+    if (fine > 0.5) detail += (octave(d * radius / 6.0) - 0.5) * 0.25;
     vec3 color;
     if (moon > 0.5) {
       color = vec3(0.42, 0.43, 0.46) * (0.75 + 0.5 * land)
-            + craters(d * radius / 20000.0, d) + 0.8 * craters(d * radius / 2500.0, d) + 0.6 * craters(d * radius / 160.0, d);
+            + craters(d * radius / 20000.0, d) + 0.8 * craters(d * radius / 2500.0, d);
+      if (fine > 0.5) color += 0.6 * craters(d * radius / 160.0, d);
     } else {
       // The launch site at +Y is always dry land.
       land = mix(land, 0.57, smoothstep(0.985, 1.0, d.y));
@@ -99,24 +104,29 @@ export function createPlanet(radius, isMoon, sun) {
   const count = (RINGS + 1) * (SEGMENTS + 1);
   const positions = new Float32Array(count * 3);
   const directions = new Float32Array(count * 3);
-  const index = [];
-  for (let i = 0; i < RINGS; i++) {
-    for (let j = 0; j < SEGMENTS; j++) {
-      const a = i * (SEGMENTS + 1) + j;
-      const b = a + SEGMENTS + 1;
-      index.push(a, b, a + 1, b, b + 1, a + 1);
+  const position = new THREE.BufferAttribute(positions, 3), direction = new THREE.BufferAttribute(directions, 3);
+  // The same vertices, joined finely or coarsely.
+  function mesh3d(skip) {
+    const index = [];
+    for (let i = 0; i < RINGS; i += skip) {
+      for (let j = 0; j < SEGMENTS; j += skip) {
+        const a = i * (SEGMENTS + 1) + j;
+        const b = a + skip * (SEGMENTS + 1);
+        index.push(a, b, a + skip, b, b + skip, a + skip);
+      }
     }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', position);
+    geometry.setAttribute('direction', direction);
+    geometry.setIndex(index);
+    return geometry;
   }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geometry.setAttribute('direction', new THREE.BufferAttribute(directions, 3));
-  geometry.setIndex(index);
-  const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
-    vertexShader,
-    fragmentShader,
-    side: THREE.DoubleSide,
-    uniforms: { sun: { value: sun }, radius: { value: radius }, moon: { value: isMoon ? 1 : 0 } },
-  }));
+  const near = mesh3d(1), distant = mesh3d(COARSE);
+  const uniforms = {
+    sun: { value: sun }, radius: { value: radius }, moon: { value: isMoon ? 1 : 0 }, fine: { value: 1 },
+  };
+  // Only the outside is ever seen: leaving out the far side saves half of the ground's work.
+  const mesh = new THREE.Mesh(near, new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms }));
   mesh.frustumCulled = false;
 
   const n = new THREE.Vector3(), anchor = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
@@ -128,6 +138,7 @@ export function createPlanet(radius, isMoon, sun) {
   function update(centre) {
     const distance = Math.hypot(centre.x, centre.y, centre.z);
     const height = Math.max(distance - radius, 1);
+    mesh.geometry = distance > FAR * radius ? distant : near;
     const moved = Math.hypot(-centre.x - builtX, -centre.y - builtY, -centre.z - builtZ);
     if (built >= 0 && moved < Math.max(1, height * 0.03)) {
       mesh.position.set(centre.x + anchor.x, centre.y + anchor.y, centre.z + anchor.z);
@@ -155,10 +166,10 @@ export function createPlanet(radius, isMoon, sun) {
         directions[k] = z; positions[k++] = radius * z - anchor.z;
       }
     }
-    geometry.attributes.position.needsUpdate = true;
-    geometry.attributes.direction.needsUpdate = true;
+    position.needsUpdate = true;
+    direction.needsUpdate = true;
     return true;
   }
 
-  return { mesh, update };
+  return { mesh, update, detail: (fine) => { uniforms.fine.value = fine ? 1 : 0; } };
 }

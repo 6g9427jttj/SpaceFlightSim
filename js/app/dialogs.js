@@ -1,5 +1,5 @@
 // Ship builder and options.
-import { TEXT_SIZES, textSize, cycleTextSize, reducedMotion, toggleMotion } from './settings.js';
+import { TEXT_SIZES, textSize, cycleTextSize, reducedMotion, toggleMotion, GRAPHICS, graphics, cycleGraphics } from './settings.js';
 import { equipment } from '../core/power.js';
 import { checkDesign, designStats, reach, toCells, rowsOf, GRID, STARTER, MOON_SHIP, SATELLITE } from '../core/design.js';
 
@@ -128,7 +128,7 @@ export function createBuilder(catalog, { design, launch, library }) {
   };
 }
 
-export function createOptions({ actions, bindings, sound }) {
+export function createOptions({ actions, bindings, sound, threeD }) {
   const dialog = element('dialog', { className: 'sheetbox' });
   document.body.append(dialog);
   const codes = actions.map(([code]) => code);
@@ -140,6 +140,9 @@ export function createOptions({ actions, bindings, sound }) {
       button(sound.muted ? 'Ton: aus' : 'Ton: an', () => { sound.toggle(); render(); }),
       button(`Textgröße: ${TEXT_SIZES[textSize()]}`, () => { cycleTextSize(); render(); }),
       button(reducedMotion() ? 'Weniger Bewegung: an' : 'Weniger Bewegung: aus', () => { toggleMotion(); render(); }),
+      // Smoothed edges are set up with the picture, so they only follow after a restart.
+      ...(threeD ? [button(`Grafik: ${GRAPHICS[graphics()]}`, () => { cycleGraphics(); render(); }),
+        element('p', { textContent: 'Kantenglättung ändert sich erst beim nächsten Start.' })] : []),
       element('h3', { textContent: 'Tastenbelegung' }),
       element('ol', { className: 'stack' }, ...actions.map(([code, label]) => element('li', {},
         element('span', { textContent: label }),

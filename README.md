@@ -47,6 +47,7 @@ Beide Versionen zeigen auf Touch-Geräten Bildschirmtasten: Flugsteuerung unten,
 - [x] Funk: Antenne und Parabolantenne, sechs Bodenstationen, geparkte Schiffe als Relais, Sichtverbindung nötig. Ohne Funk keine Manöverplanung
 - [x] Pause mit Missionslog, Flottenübersicht (umbenennen, als Ziel wählen, steuern, entfernen) und Speicherstände als Datei
 - [x] Textgröße und „Weniger Bewegung“ in den Optionen
+- [x] Grafikstufen (automatisch, schön, schnell) in den Optionen der 3D-Version
 - [x] Zielanzeige mit Abstand und Tempo je Richtung und Ausrichtung. Andocken: 3 m, 0,5 m/s, 10°
 - [x] Mondrakete als Vorlage im Raketenbau. Die Standardrakete kommt nur mit fast perfektem Flug vom Mond zurück und hat dort keinen Funk
 - [x] Raketenbau auf einem Raster (7 × 16): Teile neben- und übereinander, mehrere Triebwerke je Stufe, eine Reihe mit Stufentrenner beendet eine Stufe, Delta-v und Schub/Gewicht je Stufe

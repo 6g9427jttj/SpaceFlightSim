@@ -47,7 +47,7 @@ export function createShip(catalog, environment) {
   );
   group.add(body, wingMesh, flames, chute, plasma);
 
-  let built = '';
+  let built = []; // the part lists the model was made from
   let height = 0;
   // One entry per part, in ship coordinates, for breaking apart.
   let solid = [], wings = [];
@@ -95,15 +95,11 @@ export function createShip(catalog, environment) {
   const travel = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), wind = new THREE.Vector3();
 
   function update(state) {
-    let key = '';
-    for (const s of state.stages) {
-      if (s.cells) for (const c of s.cells) key += `${c.id}${c.x},${c.y};`;
-      else key += s.parts.join();
-      key += '|';
-    }
-    if (key !== built) {
-      built = key;
-      build(state.stages);
+    // Parts only ever change by getting a new list, so comparing the lists is enough.
+    const lists = state.stages;
+    if (lists.length !== built.length || lists.some((s, i) => (s.cells ?? s.parts) !== built[i])) {
+      built = lists.map((s) => s.cells ?? s.parts);
+      build(lists);
     }
     const open = Math.round((state.panels ?? 0) * 25) / 25;
     if (open !== wingsAt) buildWings(open);

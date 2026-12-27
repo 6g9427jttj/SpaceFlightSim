@@ -17,6 +17,8 @@ import { createShip, createStation } from './ship.js';
 import { createExplosion, createDiscard } from './explosion.js';
 import { createLaunchSite, createSun, createHalo, createSmoke } from './scenery.js';
 import { attachGestures } from '../input/gestures.js';
+import { graphics } from '../app/settings.js';
+import { createQuality } from './quality.js';
 
 export const VIEWS = ['chase', 'cockpit', 'map'];
 const POINTS = 360;
@@ -25,8 +27,9 @@ const toThree = (target, v) => target.set(v.x, v.y, v.z);
 const SEEN = 20000;
 
 export function createScene(canvas, system, catalog) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, logarithmicDepthBuffer: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  let quality = createQuality(graphics(), window.devicePixelRatio);
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality.antialias, logarithmicDepthBuffer: true });
+  renderer.setPixelRatio(quality.ratio);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(60, 1, 0.3, 2e9);
   const sunDirection = new THREE.Vector3(0.5, 0.75, 0.45).normalize();
@@ -52,8 +55,6 @@ export function createScene(canvas, system, catalog) {
   const nozzle = new THREE.Vector3(), back = new THREE.Vector3();
   let exploded = null; // the impact being shown
   let drawnAt = performance.now();
-  // The first frames after start are often slow; the picture is only coarsened if it stays so.
-  let ratio = Math.min(window.devicePixelRatio || 1, 2), spent = 0, frames = 0;
   const skyColor = new THREE.Color(), space = new THREE.Color(0x03050b), air = new THREE.Color(0x6aa8e8);
   const aim = new THREE.Vector3(), from = new THREE.Vector3(0, 1, 0);
 
@@ -225,7 +226,7 @@ export function createScene(canvas, system, catalog) {
     shifted = -1; // the offset has to be set again for the new size
   }
   window.addEventListener('resize', resize);
-  resize();
+  setDetail();
 
   // One predicted leg as a line around the body where it will be. The points are
   // relative to that body and only recomputed when the prediction changes.
@@ -259,18 +260,17 @@ export function createScene(canvas, system, catalog) {
     return { body, centre, shape, event, at };
   }
 
-  // Lower the resolution on devices that cannot keep up.
+  // The chosen graphics setting, or what this device can keep up with.
+  function setDetail() {
+    renderer.setPixelRatio(quality.ratio);
+    home.detail(quality.fine);
+    moon.detail(quality.fine);
+    resize();
+  }
   function adapt(elapsed) {
-    if (elapsed > 0.25) return;
-    spent += elapsed;
-    if (++frames < 60) return;
-    const mean = spent / frames;
-    spent = frames = 0;
-    if (mean > 1 / 40 && ratio > 0.75) {
-      ratio = Math.max(0.75, ratio - 0.25);
-      renderer.setPixelRatio(ratio);
-      resize();
-    }
+    if (quality.mode !== graphics()) quality = createQuality(graphics(), window.devicePixelRatio);
+    else if (!quality.frame(elapsed)) return;
+    setDetail();
   }
 
   // "Pe 35 km · 4 min 10 s" for the low or high point of an orbit.
@@ -381,8 +381,11 @@ export function createScene(canvas, system, catalog) {
         const craft = parkedCraft(o.id);
         marker = craft.dot;
         const nose = o.landed ? unit(o.r) : scale(pro, -1);
-        const q = turnTowards(fromAxis(vec(0, 1), 0), vec(0, 1), nose, Math.PI);
-        craft.ship.update({ stages: o.stages, q, status: 'parked', throttle: 0, chute: 0, heat: 0, panels: o.panels });
+        // A craft too far away to see needs no new model; its height is known after the first one.
+        if (!craft.ship.height || (view !== 'map' && len(sub(add(centre, o.r), eye)) < SEEN + 500)) {
+          const q = turnTowards(fromAxis(vec(0, 1), 0), vec(0, 1), nose, Math.PI);
+          craft.ship.update({ stages: o.stages, q, status: 'parked', throttle: 0, chute: 0, heat: 0, panels: o.panels });
+        }
         const bottom = o.landed ? o.r : add(port, scale(pro, craft.ship.height));
         toThree(craft.ship.group.position, relative(add(centre, bottom)));
         craft.ship.group.visible = view !== 'map' && len(sub(add(centre, bottom), eye)) < SEEN;

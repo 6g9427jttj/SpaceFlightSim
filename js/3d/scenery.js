@@ -103,21 +103,55 @@ export function createHalo(radius, thickness, sun) {
 }
 
 // Smoke left in the air by the engines. Positions are kept relative to the planet.
+// All puffs are one mesh of squares facing the camera, so they cost a single draw call.
 export function createSmoke(count = 90) {
-  const group = new THREE.Group();
-  const map = puff();
-  const puffs = Array.from({ length: count }, () => {
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: 0xd8dce4, transparent: true, depthWrite: false }));
-    sprite.visible = false;
-    sprite.userData = { at: new THREE.Vector3(), v: new THREE.Vector3(), age: 0, life: 0 };
-    group.add(sprite);
-    return sprite;
-  });
+  const quad = new THREE.PlaneGeometry(1, 1);
+  const geometry = new THREE.InstancedBufferGeometry();
+  geometry.index = quad.index;
+  geometry.setAttribute('position', quad.attributes.position);
+  geometry.setAttribute('uv', quad.attributes.uv);
+  // x, y, z relative to the camera and the size; then how opaque each puff is.
+  const spot = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4);
+  const fade = new THREE.InstancedBufferAttribute(new Float32Array(count), 1);
+  geometry.setAttribute('spot', spot);
+  geometry.setAttribute('fade', fade);
+  const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { map: { value: puff() } },
+    vertexShader: `
+      #include <common>
+      #include <logdepthbuf_pars_vertex>
+      attribute vec4 spot;
+      attribute float fade;
+      varying vec2 vUv;
+      varying float vFade;
+      void main() {
+        vUv = uv;
+        vFade = fade;
+        vec4 view = modelViewMatrix * vec4(spot.xyz, 1.0);
+        view.xy += position.xy * spot.w;
+        gl_Position = projectionMatrix * view;
+        #include <logdepthbuf_vertex>
+      }`,
+    fragmentShader: `
+      #include <logdepthbuf_pars_fragment>
+      uniform sampler2D map;
+      varying vec2 vUv;
+      varying float vFade;
+      void main() {
+        #include <logdepthbuf_fragment>
+        gl_FragColor = vec4(0.85, 0.86, 0.89, texture2D(map, vUv).a * vFade);
+      }`,
+  }));
+  mesh.frustumCulled = false;
+  mesh.visible = false;
+  const puffs = Array.from({ length: count }, () => ({ at: new THREE.Vector3(), v: new THREE.Vector3(), age: 0, life: 0 }));
   let next = 0, due = 0;
   const up = new THREE.Vector3(), side = new THREE.Vector3();
 
   return {
-    group,
+    group: mesh,
     // `burn` is the throttle, `nozzle` the engine position and `back` the exhaust direction.
     update(dt, { burn, nozzle, back, ground, height, eye }) {
       dt = Math.min(dt, 0.05);
@@ -125,9 +159,8 @@ export function createSmoke(count = 90) {
         due += dt * (12 + burn * 25);
         while (due >= 1) {
           due -= 1;
-          const p = puffs[next];
+          const u = puffs[next];
           next = (next + 1) % puffs.length;
-          const u = p.userData;
           u.at.copy(nozzle).addScaledVector(back, 4 + Math.random() * 3);
           up.copy(nozzle).normalize();
           side.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5);
@@ -141,20 +174,25 @@ export function createSmoke(count = 90) {
           u.life = ground ? 3.5 : 2.5 + Math.random();
         }
       }
-      for (const p of puffs) {
-        const u = p.userData;
+      let shown = 0;
+      // Oldest first, so that newer smoke is drawn over it.
+      for (let i = 0; i < puffs.length; i++) {
+        const u = puffs[(next + i) % puffs.length];
         u.age += dt;
-        p.visible = u.age < u.life;
-        if (!p.visible) continue;
+        if (!(u.age < u.life)) continue;
         u.v.multiplyScalar(Math.exp(-1.6 * dt));
         u.at.addScaledVector(u.v, dt);
-        p.position.set(u.at.x - eye.x, u.at.y - eye.y, u.at.z - eye.z);
-        p.scale.setScalar(2 + u.age * 7);
-        p.material.opacity = 0.35 * Math.min(1, u.age * 6) * (1 - u.age / u.life);
+        spot.setXYZW(shown, u.at.x - eye.x, u.at.y - eye.y, u.at.z - eye.z, 2 + u.age * 7);
+        fade.setX(shown, 0.35 * Math.min(1, u.age * 6) * (1 - u.age / u.life));
+        shown++;
       }
+      geometry.instanceCount = shown;
+      mesh.visible = shown > 0;
+      spot.needsUpdate = fade.needsUpdate = true;
     },
     clear() {
-      for (const p of puffs) { p.userData.life = 0; p.visible = false; }
+      for (const u of puffs) u.life = 0;
+      mesh.visible = false;
     },
   };
 }

@@ -72,8 +72,12 @@ Gemessen auf einem Entwicklungsrechner: Die Simulation braucht rund 5 µs je Sch
 - Bahnvorhersage: solange das Schiff nur treibt, wird sie höchstens alle 4 s neu berechnet (vorher 10-mal je Sekunde, je bis 0,6 ms). Die Linie wird erst neu gezeichnet, wenn das Schiff sich merklich weiterbewegt hat.
 - Planeten-Shader: weniger Rechnung bei den Mondkratern und bei Details, die ohnehin verschwimmen. In einer Messung mit Software-Rendering sank die Bildzeit am Mond um rund 19 %, über der Heimat blieb sie gleich.
 - Hinter einem offenen Menü wird nicht neu gezeichnet.
-- Lageanzeige höchstens 30-mal, Textanzeigen 15-mal je Sekunde.
-- Bleibt das Spiel unter 40 Bildern je Sekunde, sinkt die Auflösung schrittweise, bis auf 75 %.
+- Lageanzeige höchstens 30-mal, Textanzeigen 15-mal je Sekunde. Die Lagekugel wird nur neu gemalt, wenn sie anders aussähe, und nimmt ihre Farben aus einer Tabelle (Skriptzeit am Startplatz je Bild von etwa 2,3 auf 0,6 ms).
+- Von den Planeten wird nur die Außenseite gezeichnet; vorher lief die Bodenfarbe auch für die abgewandte Seite. Mit Software-Rendering sank die Bildzeit am Boden um rund 15 bis 35 %.
+- Weit entfernte Planeten (ab 6 Radien) nutzen ein Netz mit einem Sechzehntel der Dreiecke.
+- Triebwerksrauch ist ein einziger Zeichenaufruf statt bis zu 90.
+- Geparkte Schiffe außer Sichtweite bekommen kein neues Modell.
+- Grafikstufen (Optionen, nur 3D): **automatisch** glättet Kanten nur auf grob auflösenden Bildschirmen und senkt bei weniger als 27 Bildern je Sekunde erst die Auflösung bis auf 75 %, dann entfallen die feinsten Bodendetails; **schön** glättet immer und senkt nichts; **schnell** zeichnet in einfacher Auflösung ohne Glättung und feinste Details. Die Glättung ändert sich erst beim nächsten Start. Auf echten Handys und Grafikkarten ist die Bildrate noch nicht gemessen.
 - Hinter dem offenen Baukasten wird der Flug nicht gezeichnet; der Baukasten zeichnet nur bei Änderungen.
 
 - Station und geparkte Schiffe werden ab 20 km Abstand nicht gezeichnet; dort wären sie kleiner als ein Bildpunkt.
