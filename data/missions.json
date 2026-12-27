@@ -8,7 +8,7 @@
   { "id": "high", "name": "Höher hinaus", "goal": "Kreisbahn in 500 km (±5 km)", "type": "circular", "altitude": 500000, "tolerance": 5000,
     "hints": ["Knoten anlegen und mit Prograd die Apoapsis auf 500 km heben.", "Danach Knoten auf die Apoapsis setzen und kreisförmig machen. Lagehilfe 'Knoten' hält die Richtung."] },
   { "id": "flyby", "name": "Vorbeiflug", "goal": "Den Einflussbereich des Mondes erreichen", "type": "body", "body": "moon",
-    "hints": ["Knoten mit etwa 840 m/s prograd anlegen.", "Den Zeitpunkt verschieben, bis die Vorschau eine Begegnung zeigt.", "Am Mond reicht die Kapselantenne nicht: eine Parabolantenne einbauen oder ohne Funk fliegen."] },
+    "hints": ["Aus einer niedrigen Bahn „Mondkurs“ wählen: der Knoten wird angelegt.", "Lagehilfe „Knoten“, zur Zündzeit Schub geben. Unterwegs hilft „Kurs korrigieren“.", "Am Mond reicht die Kapselantenne nicht: eine Parabolantenne einbauen oder ohne Funk fliegen."] },
   { "id": "moon", "name": "Mondlandung", "goal": "Sicher auf dem Mond landen", "type": "landed", "body": "moon",
     "hints": ["An der Periapsis retrograd bremsen, bis eine niedrige Bahn entsteht.", "Zuletzt senkrecht sinken: unter 5 m/s, seitlich unter 2 m/s.", "Im Raketenbau die Mondrakete wählen: mehr Treibstoff und Funk bis zum Mond."] },
   { "id": "home", "name": "Wieder daheim", "goal": "Zur Heimat zurückkehren und landen", "type": "returned",
@@ -20,5 +20,9 @@
   { "id": "join", "name": "Treffpunkt", "goal": "An ein eigenes geparktes Schiff andocken", "type": "joined",
     "hints": ["Beide Schiffe brauchen einen Kopplungsstutzen (im Raketenbau oben aufsetzen).", "Das geparkte Schiff als Ziel wählen. Nah dran: prograd ausrichten und mit den Steuerdüsen anlegen: höchstens 3 m, 0.5 m/s, 10°."] },
   { "id": "relay", "name": "Funkbrücke", "goal": "Über ein geparktes Schiff Funkkontakt halten", "type": "relayed",
-    "hints": ["Ein Schiff mit Antenne oder Parabolantenne parken.", "Mit dem nächsten Schiff dorthin fliegen, wo keine Bodenstation in Sicht ist, zum Beispiel hinter den Mond."] }
+    "hints": ["Ein Schiff mit Antenne oder Parabolantenne parken.", "Mit dem nächsten Schiff dorthin fliegen, wo keine Bodenstation in Sicht ist, zum Beispiel hinter den Mond."] },
+  { "id": "satellite", "name": "Satellit", "goal": "Eine Sonde mit offenen Solarflügeln um die Heimat parken", "type": "satellite", "body": "home",
+    "hints": ["Im Raketenbau die Vorlage „Satellit“ wählen.", "Kreisbahn über 70 km erreichen, dann die Solarflügel mit 0 ausfahren.", "Dann „Parken“."] },
+  { "id": "moonsat", "name": "Mondsatellit", "goal": "Eine Sonde mit offenen Solarflügeln um den Mond parken", "type": "satellite", "body": "moon",
+    "hints": ["Die Vorlage „Satellit“ reicht bis in die Mondbahn.", "Aus der niedrigen Bahn „Mondkurs“ wählen. Am Mond an der Periapsis retrograd bremsen.", "Flügel ausfahren, dann „Parken“. Mit Parabolantenne dient die Sonde dort als Relais."] }
 ]

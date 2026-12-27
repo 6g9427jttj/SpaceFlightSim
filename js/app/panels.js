@@ -1,6 +1,7 @@
 // Panels that both versions share: context actions, maneuver node, missions, station.
 import { nodeVector, adjustNode, nodeToApsis, nodeToPlane, planeAngle, addNode } from '../core/node.js';
 import { moonNormal } from '../core/bodies.js';
+import { transferKind, planTransfer } from '../core/transfer.js';
 import { target, targetIds, closestApproach, dockingGuide, hasPart, DOCK } from '../core/station.js';
 import { landing } from '../core/landing.js';
 import { flagProblem } from '../core/records.js';
@@ -32,6 +33,7 @@ export const isNarrow = () => window.matchMedia('(pointer: coarse), (max-width: 
 export function createPanels({ sim, missions, done, records, threeD, basis, skip, warn }) {
   const actions = html(`<nav class="actions">
     <button type="button" data-key="KeyB">Knoten</button>
+    <button type="button" data-key="Transfer">Mondkurs</button>
     <button type="button" data-key="KeyP">Schirm</button>
     <button type="button" data-key="KeyU">Abdocken</button>
     <button type="button" data-key="KeyG">Tanken</button>
@@ -122,6 +124,9 @@ export function createPanels({ sim, missions, done, records, threeD, basis, skip
     const height = len(s.r) - system[s.body].radius;
     const show = (code, visible) => { actions.querySelector(`[data-key="${code}"]`).hidden = !visible; };
     show('KeyB', s.status === 'flying' && !s.node);
+    const course = !s.node && transferKind(system, s);
+    show('Transfer', Boolean(course));
+    if (course) setText(actions.querySelector('[data-key="Transfer"]'), course === 'depart' ? 'Mondkurs' : 'Kurs korrigieren');
     show('KeyP', s.status === 'flying' && !s.chute && Boolean(air) && height < CHUTE.altitude && hasPart(s, 'chute'));
     show('KeyU', s.status === 'docked');
     show('KeyG', s.status === 'docked');
@@ -242,7 +247,23 @@ export function createPanels({ sim, missions, done, records, threeD, basis, skip
     else sim().state.message = NO_LINK;
   }
 
-  return { update, addNode: newNode, tools };
+  // A node that leads to the Moon, worked out for the player.
+  function newCourse() {
+    const { system, state } = sim();
+    if (state.node || !transferKind(system, state)) return;
+    if (!link(sim())) {
+      state.message = NO_LINK;
+      return;
+    }
+    const plan = planTransfer(system, state);
+    state.message = plan
+      // A large sideways part of the burn is fuel that matching the planes first would save.
+      ? `Kurs geplant: nächster Punkt ${distance(Math.max(0, plan.periapsis))} über dem Mond` +
+        (Math.abs(plan.dv.normal) > 300 ? ' · sparsamer: erst „Mondebene“' : '')
+      : 'Keine Begegnung gefunden: erst die Bahn an die Mondebene angleichen';
+  }
+
+  return { update, addNode: newNode, addCourse: newCourse, tools };
 }
 
 export function clock(seconds) {

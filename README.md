@@ -39,7 +39,7 @@ Beide Versionen zeigen auf Touch-Geräten Bildschirmtasten: Flugsteuerung unten,
 - [x] Physik mit festem Takt, exakte Umlaufbahnen, Mond, Zeitraffer
 - [x] Landen und Absturz, Spielstände, offline
 - [x] Manöverknoten mit Vorschau und Countdown (`B`)
-- [x] Elf Missionen mit Hinweisen
+- [x] Dreizehn Missionen mit Hinweisen, zuletzt Satelliten um die Heimat und um den Mond
 - [x] Atmosphäre, Wiedereintrittshitze, Fallschirm (`P`)
 - [x] Station in 150 km: Rendezvous, Docking, Tanken (`G`), Abdocken (`U`)
 - [x] Eigene Schiffe parken (`4`, stabile Umlaufbahn oder Boden), ein weiteres starten und daran andocken: beide brauchen einen Kopplungsstutzen, Treibstoff fließt in beide Richtungen (`G`, `6`), die Steuerung lässt sich wechseln (`5`)
@@ -82,6 +82,7 @@ Seit Dezember 2026 wird an der 3D-Version weitergebaut. Zusätzlich zur 2D-Versi
 - [x] Neue Teilemodelle und Station mit Metall, Glas und Folie
 - [x] Anbauteile liegen flach am Rumpf an; Baukasten mit Fächern je Teilegruppe
 - [x] Unbemannte Satelliten mit Sondenkern und ausfahrbaren Solarflügeln (auch in 2D), Vorlage „Satellit“
+- [x] „Mondkurs“: legt aus einer niedrigen Umlaufbahn den Manöverknoten zum Mond an, unterwegs „Kurs korrigieren“ (auch in 2D)
 - [x] Sparsameres Zeichnen
 - [x] Haupttriebwerk, Düsengastank und Raketenspitze (auch in 2D)
 - [x] Entwürfe unter eigenem Namen speichern („Meine Schiffe“, auch in 2D)

@@ -1,6 +1,7 @@
 import { len } from './vec.js';
 import { frame3 } from './orbit3.js';
 import { link } from './power.js';
+import { crewed } from './vessel.js';
 
 const orbit = (system, s) => frame3(system[s.body].mu, s.r, s.v);
 const aloft = (s, body) => s.status === 'flying' && s.body === body;
@@ -22,6 +23,8 @@ export const CONDITIONS = {
   parked: (system, s) => s.fleet.some((c) => c.status === 'orbit'),
   relayed: (system, s, m, sim) => link(sim)?.length > 0,
   joined: (system, s) => s.status === 'docked' && s.fleet.some((c) => c.id === s.dockedTo),
+  // An uncrewed craft left in orbit around `body` with its wings out.
+  satellite: (system, s, m, sim) => s.fleet.some((c) => c.status === 'orbit' && c.body === m.body && c.deploy && !crewed(sim.parts, c.stages)),
 };
 
 // Ids of missions fulfilled right now that are not in `done` yet.

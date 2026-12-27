@@ -102,7 +102,17 @@ Die Bremshöhe ist eine Rechnung ohne Luftwiderstand und ohne den Treibstoffverb
 | Brenndauer | `burnTime` in `core/vessel.js`, auch über Stufen hinweg | Zeile im Knotenfeld: Dauer, Zündung in …, Warnung bei zu wenig Treibstoff | vorhanden | |
 | Kartennamen | `3d/labels.js`; Zeiten aus `apsisTimes` in `core/orbit3.js` | Ap, Pe, Mond, Station, Schiffe, Knoten, Begegnung, geplante Bahn | fehlt | Text auf dem Canvas |
 | Töne | `app/sound.js` | — | vorhanden | |
+| Mondkurs und Kurskorrektur | `core/transfer.js` | Knopf in der Aktionsleiste, Vorschau in der Karte | vorhanden | |
+| Satellitenmissionen | `satellite` in `core/missions.js` | Missionsliste | vorhanden | |
 | Fotomodus | blendet alle Anzeigen aus | Taste 9 oder Menü | vorhanden | |
+
+## Mondkurs
+
+- **Mondkurs** erscheint in einer niedrigen Bahn um die Heimat (Periapsis über der Atmosphäre). Der Knoten zielt auf 40 km über dem Mond und liegt mindestens 2 Minuten voraus.
+- **Kurs korrigieren** erscheint auf dem Weg hinaus und rechnet eine kleine Korrektur in 2 Minuten.
+- Gesucht wird mit derselben Vorhersage, die auch die Karte zeichnet. Weil der Brennvorgang nicht augenblicklich ist, verschiebt sich die Ankunft etwas; dafür ist die Korrektur da.
+- Liegt die Bahn weit neben der Mondebene, kostet der Kurs viel Treibstoff. Die Meldung rät dann, zuerst „Mondebene“ zu wählen.
+- Wie jeder Knoten braucht der Kurs eine Funkverbindung.
 
 ## Gemeinsame Funktionen (2D und 3D)
 

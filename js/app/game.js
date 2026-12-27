@@ -146,6 +146,12 @@ export async function startGame(view) {
     Digit9: () => photo(),
     Digit0: () => { if (toggleWings(sim)) sound.clunk(); },
     KeyB: () => { if (!sim.state.node) panels.addNode(); else sim.state.node = null; },
+    // Only the action button sends this one; no key stands for it.
+    Transfer: () => {
+      if (skip) stopSkip();
+      sim.state.warpIndex = 0;
+      panels.addCourse();
+    },
     KeyP: () => openChute(sim),
     KeyU: () => { if (sim.state.status === 'docked') { undock(sim); sound.clunk(); } },
     KeyG: () => transferFuel(sim),
