@@ -2,6 +2,7 @@
 import { element, button, sheet } from './dialogs.js';
 import { craftState, targetIds } from '../core/station.js';
 import { equipment } from '../core/power.js';
+import { crewed } from '../core/vessel.js';
 import { frame3 } from '../core/orbit3.js';
 import { len } from '../core/vec.js';
 import { distance } from '../ui/hud.js';
@@ -65,7 +66,7 @@ export function createMissionLog({ missions, done }) {
 
 function describe(sim, craft) {
   const body = sim.system[craft.body];
-  const gear = equipment(sim.parts, craft.stages);
+  const gear = equipment(sim.parts, craft.stages, craft.deploy ? 1 : 0);
   let where = `${body.name}, gelandet`;
   if (craft.status !== 'landed') {
     const at = craftState(sim.system, craft, sim.state.time);
@@ -73,9 +74,11 @@ function describe(sim, craft) {
     where = `${body.name}, Bahn ${distance(orbit.periapsis - body.radius)} × ${distance(orbit.apoapsis - body.radius)}, ` +
       `jetzt ${distance(len(at.r) - body.radius)}`;
   }
+  const folded = !craft.deploy && equipment(sim.parts, craft.stages, 1).solar > gear.solar;
   const kit = [
+    ...(crewed(sim.parts, craft.stages) ? [] : ['unbemannt']),
     craft.stages.some((s) => s.parts.includes('port')) ? 'Kopplungsstutzen' : 'kein Kopplungsstutzen',
-    `Funk ${distance(gear.range)}`, gear.solar ? 'Solar' : 'ohne Solar',
+    `Funk ${distance(gear.range)}`, gear.solar ? 'Solar' : 'ohne Solar', ...(folded ? ['Flügel eingeklappt'] : []),
   ];
   return [where, `Treibstoff ${Math.round(craft.stages[0].fuel)} kg · ${kit.join(' · ')}`];
 }

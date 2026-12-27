@@ -1,7 +1,7 @@
 // Ship builder and options.
 import { TEXT_SIZES, textSize, cycleTextSize, reducedMotion, toggleMotion } from './settings.js';
 import { equipment } from '../core/power.js';
-import { checkDesign, designStats, reach, toCells, rowsOf, GRID, STARTER, MOON_SHIP } from '../core/design.js';
+import { checkDesign, designStats, reach, toCells, rowsOf, GRID, STARTER, MOON_SHIP, SATELLITE } from '../core/design.js';
 
 export const element = (tag, props = {}, ...children) => {
   const node = Object.assign(document.createElement(tag), props);
@@ -22,9 +22,9 @@ const TILES = {
   booster: ['Boost', '#596070'], vacuum: ['Vak', '#7a8296'], decoupler: ['Trenn', '#333a48'],
   legs: ['Beine', '#9aa3b5'], chute: ['Schirm', '#d9534f'], shield: ['Schild', '#8a5a2b'], port: ['Port', '#8fd3ff'],
   heavy: ['Haupt', '#4a5163'], nose: ['Spitze', '#d9534f'], gasTank: ['Gas', '#c99a3f'],
-  solar: ['Solar', '#2b5c9e'], battery: ['Akku', '#6bbf7a'], antenna: ['Ant.', '#c4ccda'], dish: ['Schüssel', '#c4ccda'],
+  probe: ['Sonde', '#d9ae55'], solarWing: ['Flügel', '#1f4a8c'], solar: ['Solar', '#2b5c9e'], battery: ['Akku', '#6bbf7a'], antenna: ['Ant.', '#c4ccda'], dish: ['Schüssel', '#c4ccda'],
 };
-const DARK = new Set(['heavy', 'nose', 'booster', 'vacuum', 'decoupler', 'chute', 'shield', 'solar']);
+const DARK = new Set(['heavy', 'nose', 'booster', 'vacuum', 'decoupler', 'chute', 'shield', 'solar', 'solarWing']);
 
 const gearText = (g) => `Batterie ${g.battery} · Solar ${g.solar.toFixed(2)}/s · Funk ${Math.round(g.range / 1000).toLocaleString('de-DE')} km`;
 
@@ -86,7 +86,8 @@ export function createBuilder(catalog, { design, launch, library }) {
     const info = problems.length
       ? problems.map((p) => element('p', { className: 'problem', textContent: p }))
       : [...designStats(catalog, cells).map((s, i) => element('p', {
-        textContent: `Stufe ${i + 1}: ${Math.round(s.deltaV)} m/s · Schub/Gewicht ${s.twr.toFixed(2)}` })),
+        textContent: s.twr ? `Stufe ${i + 1}: ${Math.round(s.deltaV)} m/s · Schub/Gewicht ${s.twr.toFixed(2)}`
+          : `Stufe ${i + 1}: Nutzlast ohne Antrieb` })),
       element('p', { textContent: reach(designStats(catalog, cells)) })];
     dialog.replaceChildren(
       element('h2', { textContent: 'Raketenbau' }),
@@ -107,6 +108,7 @@ export function createBuilder(catalog, { design, launch, library }) {
         button('▶', () => shift(1, 0), { ariaLabel: 'Nach rechts schieben' }),
         button('Standardrakete', () => { cells = [...STARTER]; render(); }),
         button('Mondrakete', () => { cells = [...MOON_SHIP]; render(); }),
+        button('Satellit', () => { cells = [...SATELLITE]; render(); }),
         button('Leeren', () => { cells = []; render(); }),
         button('Meine Schiffe', () => library.open(() => cells, (list) => { cells = list; render(); }))),
       element('div', { className: 'row' },

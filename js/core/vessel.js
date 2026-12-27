@@ -23,6 +23,9 @@ export const GAS = 200;
 export const gasCapacity = (parts, stages) =>
   stages.reduce((sum, s) => s.parts.reduce((n, id) => n + (parts[id].gas ?? 0), sum), GAS);
 
+// Whether people are on board.
+export const crewed = (parts, stages) => stages.some((s) => s.parts.some((id) => parts[id].crew));
+
 export const totalMass = (stages) => stages.reduce((m, s) => m + s.dry + s.fuel, 0);
 
 // Rocket equation per stage, lowest (active) stage first.

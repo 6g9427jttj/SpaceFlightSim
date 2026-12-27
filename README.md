@@ -1,6 +1,6 @@
 # SpaceFlightSim
 
-Orbitaler Weltraumflug-Simulator als Web-App in 2D, mit reinem HTML5, CSS und JavaScript, ohne Abhängigkeiten und ohne Build-Schritt.
+Orbitaler Weltraumflug-Simulator als Web-App in 2D und 3D, mit reinem HTML5, CSS und JavaScript, ohne Abhängigkeiten und ohne Build-Schritt.
 Grundlage ist der [Projektplan](https://claude.ai/artifact/FT55hLcwAC6axS9gjYkWvB).
 
 ## Starten
@@ -24,6 +24,7 @@ Ein Webserver ist nötig (ES-Module); nach dem ersten Laden läuft das Spiel auc
 | C, 4, 5, 6 | Ziel wählen, Schiff parken, Ziel steuern, Treibstoff geben |
 | Esc | Pause: Missionslog, Flotte, Optionen, Datei sichern und laden |
 | Leertaste | Stufe trennen |
+| 0 | Solarflügel aus- und einfahren |
 | , / . | Zeitraffer |
 | Mausrad, + / −, M | Zoom, Karte |
 | K + 1–3, 1–3 | Speichern, Laden |
@@ -38,7 +39,7 @@ Beide Versionen zeigen auf Touch-Geräten Bildschirmtasten: Flugsteuerung unten,
 - [x] Physik mit festem Takt, exakte Umlaufbahnen, Mond, Zeitraffer
 - [x] Landen und Absturz, Spielstände, offline
 - [x] Manöverknoten mit Vorschau und Countdown (`B`)
-- [x] Acht Missionen mit Hinweisen
+- [x] Elf Missionen mit Hinweisen
 - [x] Atmosphäre, Wiedereintrittshitze, Fallschirm (`P`)
 - [x] Station in 150 km: Rendezvous, Docking, Tanken (`G`), Abdocken (`U`)
 - [x] Eigene Schiffe parken (`4`, stabile Umlaufbahn oder Boden), ein weiteres starten und daran andocken: beide brauchen einen Kopplungsstutzen, Treibstoff fließt in beide Richtungen (`G`, `6`), die Steuerung lässt sich wechseln (`5`)
@@ -64,6 +65,7 @@ Abweichungen vom Plan: Manöver werden mit Tasten statt Ziehgriffen eingestellt.
 | I / K, J / L, H / N | Steuerdüsen: oben/unten, links/rechts, vor/zurück |
 | T | Lagehilfe: halten, prograd, retrograd, normal, antinormal |
 | Leertaste | Stufe trennen |
+| 0 | Solarflügel aus- und einfahren |
 | V, M, Maus, Rad | Ansicht (Verfolger, Cockpit, Karte), Karte, Kamera |
 | , / . | Zeitraffer |
 | F + 1–3, 1–3 | Speichern, Laden |
@@ -77,7 +79,9 @@ Seit Dezember 2026 wird an der 3D-Version weitergebaut. Zusätzlich zur 2D-Versi
 - [x] Explosion mit Trümmern bei hartem Aufprall, auch beim Zusammenstoß mit Station oder Schiff
 - [x] Hitzeschild mit Verschleiß, ungeschützte Außenteile verglühen (die Regeln gelten auch in 2D)
 - [x] 3D-Baukasten: Teile ziehen, einrasten, einschieben, spiegeln, als Modul verschieben, rückgängig
-- [x] Neue Teilemodelle und Station
+- [x] Neue Teilemodelle und Station mit Metall, Glas und Folie
+- [x] Anbauteile liegen flach am Rumpf an; Baukasten mit Fächern je Teilegruppe
+- [x] Unbemannte Satelliten mit Sondenkern und ausfahrbaren Solarflügeln (auch in 2D), Vorlage „Satellit“
 - [x] Sparsameres Zeichnen
 - [x] Haupttriebwerk, Düsengastank und Raketenspitze (auch in 2D)
 - [x] Entwürfe unter eigenem Namen speichern („Meine Schiffe“, auch in 2D)

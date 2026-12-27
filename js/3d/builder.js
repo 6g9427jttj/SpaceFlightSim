@@ -1,15 +1,18 @@
 // The 3D ship builder: drag parts from the shelf onto the ship, where they snap on.
 import * as THREE from '../../vendor/three/three.min.js';
 import { element, button } from '../app/dialogs.js';
-import { checkDesign, designStats, reach, toStages, toCells, rowsOf, CELL_WIDTH, STARTER, MOON_SHIP } from '../core/design.js';
+import { checkDesign, designStats, reach, toStages, toCells, rowsOf, isRadial, STARTER, MOON_SHIP, SATELLITE } from '../core/design.js';
+import { mount, footprint } from '../core/mount.js';
 import { CENTRE, mirrored, occupant, openSpots, snap, insertPair, remove, moduleAbove, move } from '../core/assembly.js';
 import { equipment } from '../core/power.js';
-import { totalMass, createStages } from '../core/vessel.js';
-import { partPieces, legsAround, merge, partMaterial } from './models.js';
+import { totalMass, createStages, crewed } from '../core/vessel.js';
+import { grouped, legsAround, merge, rod, shipMaterial, environmentFor } from './models.js';
 
 const EMPTY_ROW = 1.6;
 const number = (n) => Math.round(n).toLocaleString('de-DE');
 const STAGE_COLOURS = ['#6bff9e', '#ffd166', '#6fe3ff', '#e08bff'];
+// The shelf's drawers: [the `group` of the parts, label].
+const DRAWERS = [['', 'Alle'], ['drive', 'Antrieb'], ['control', 'Steuerung'], ['power', 'Strom & Funk'], ['gear', 'Ausrüstung']];
 
 export function createBuilder(catalog, { design, launch, library }) {
   const canvas = element('canvas', { className: 'stage3d' });
@@ -19,8 +22,9 @@ export function createBuilder(catalog, { design, launch, library }) {
   const shelf = element('div', { className: 'shelf' });
   const tools = element('div', { className: 'bar' });
   const actions = element('div', { className: 'bar' });
+  const drawers = element('div', { className: 'bar drawers' });
   const dialog = element('dialog', { className: 'builder3d' }, tools,
-    element('div', { className: 'work' }, canvas, info, hint), actions, shelf);
+    element('div', { className: 'work' }, canvas, info, hint), actions, drawers, shelf);
   document.body.append(dialog);
 
   let cells = [], undo = [], redo = [];
@@ -28,9 +32,9 @@ export function createBuilder(catalog, { design, launch, library }) {
   let drag = null; // { id, group, origin, target, moved }
   let renderer, scene, camera, ghost, marks, ship, ring, bands;
   let floor = [0];
+  let placing = mount(catalog, []); // where the parts of the design stand
   const view = { yaw: 0.35, y: 9, distance: 34 };
-  const material = partMaterial();
-  const ghostMaterial = partMaterial({ transparent: true, opacity: 0.6, depthWrite: false });
+  let material, ghostMaterial, drawer = '';
   const meshes = new Map(); // cell -> mesh
   const thumbs = new Map();
 
@@ -48,21 +52,18 @@ export function createBuilder(catalog, { design, launch, library }) {
     for (let y = 0; y < 18; y++) floor[y + 1] = floor[y] + (rows[y] || (rows[y] === 0 ? 0.8 : EMPTY_ROW));
   }
 
-  const partHeight = (id, y) => {
-    const h = floor[y + rowsOf(catalog, id)] - floor[y];
-    return height(id) ? Math.min(h, height(id)) : h;
-  };
-  const worldX = (x, id) => (x - CENTRE) * CELL_WIDTH * (height(id) ? 1 : 0.65);
+  const stand = (list) => mount(catalog, list, { floor, cap: true });
 
-  function meshFor(id, x, y, mat) {
+  function meshOf(p, parts, mat) {
     // Landing legs stand around the base wherever the part sits, just as in flight.
-    if (id === 'legs') {
-      const low = cells.filter((c) => c.y === 0 && c.id !== 'legs').map((c) => worldX(c.x, c.id));
-      return new THREE.Mesh(merge([{ pieces: legsAround(low) }]), mat);
-    }
-    const mesh = new THREE.Mesh(merge([{ pieces: partPieces(id, partHeight(id, y) || 1, Math.sign(x - CENTRE)) }]), mat);
-    mesh.position.set(worldX(x, id), floor[y], 0);
-    return mesh;
+    const group = p.id === 'legs' ? { pieces: legsAround(footprint(parts)) } : grouped(p);
+    return new THREE.Mesh(merge([group]), mat);
+  }
+
+  // Meshes for `moved` cells, placed as they would be among `others`.
+  function phantom(others, moved) {
+    const { parts } = stand([...others, ...moved]);
+    return parts.slice(others.length).map((p) => meshOf(p, parts, ghostMaterial));
   }
 
   function setup() {
@@ -73,7 +74,10 @@ export function createBuilder(catalog, { design, launch, library }) {
     camera = new THREE.PerspectiveCamera(40, 1, 0.5, 500);
     const sun = new THREE.DirectionalLight(0xffffff, 2);
     sun.position.set(0.5, 0.8, 1);
-    scene.add(sun, new THREE.AmbientLight(0xffffff, 0.9));
+    scene.add(sun, new THREE.AmbientLight(0xffffff, 0.5));
+    const environment = environmentFor(renderer, sun.position);
+    material = shipMaterial(environment);
+    ghostMaterial = shipMaterial(environment, { transparent: true, opacity: 0.6, depthWrite: false });
     const grid = new THREE.GridHelper(48, 24, 0x2e4a7a, 0x18233f);
     grid.position.y = -0.2;
     scene.add(grid);
@@ -92,11 +96,18 @@ export function createBuilder(catalog, { design, launch, library }) {
     const eye = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
     const light = new THREE.DirectionalLight(0xffffff, 2);
     light.position.set(0.5, 0.8, 1);
-    small.add(light, new THREE.AmbientLight(0xffffff, 1));
+    small.add(light, new THREE.AmbientLight(0xffffff, 0.6));
     renderer.setPixelRatio(1);
     renderer.setSize(96, 96, false);
     for (const id of Object.keys(catalog.parts)) {
-      const mesh = new THREE.Mesh(merge([{ pieces: partPieces(id, height(id) || 1.6, 0) }]), material);
+      // Side parts turn their face to the viewer.
+      const radial = isRadial(catalog, id);
+      // Wings and legs are long sideways and are shown from the front.
+      const flat = id === 'solarWing' || id === 'legs';
+      const mesh = new THREE.Mesh(merge([grouped({
+        id, x: 0, y: 0, z: 0, yaw: radial && !flat ? -1.1 : 0, h: height(id) || 1.6, face: radial ? 'side' : 'stack',
+        r: catalog.parts[id].r ?? 1.2, slope: 0,
+      }, 1)]), material);
       small.add(mesh);
       mesh.geometry.computeBoundingSphere();
       const { center, radius } = mesh.geometry.boundingSphere;
@@ -137,24 +148,32 @@ export function createBuilder(catalog, { design, launch, library }) {
   // Brings the whole ship into view.
   function frameShip() {
     const top = cells.reduce((t, c) => Math.max(t, floor[c.y + rowsOf(catalog, c.id)]), 8);
-    view.y = top / 2;
+    const reach = placing.parts.filter((p) => p.face === 'stack').reduce((w, p) => Math.max(w, Math.abs(p.x) + p.r), 3);
     const tan = Math.tan((20 * Math.PI) / 180);
     const aspect = canvas.clientWidth / canvas.clientHeight || 1;
-    view.distance = Math.max((top / 2 + 3) / tan, 12 / (tan * aspect));
+    // On a narrow screen the figures lie across the view, so the ship stands below them.
+    const covered = canvas.clientWidth < 700 ? Math.min(0.4, info.offsetHeight / (canvas.clientHeight || 1)) : 0;
+    view.distance = Math.max((top / 2 + 1 + 2 * (1 - covered)) / (tan * (1 - covered)), (reach + 3.5) / (tan * aspect));
+    view.y = top / 2 + covered * view.distance * tan * 0.85;
     paint();
   }
 
   function rebuild() {
-    for (const mesh of meshes.values()) mesh.geometry.dispose();
+    for (const mesh of ship.children) mesh.geometry.dispose();
     meshes.clear();
     ship.clear();
     measureRows();
-    for (const c of cells) {
-      if (drag?.moved && drag.group?.includes(c)) continue;
-      const mesh = meshFor(c.id, c.x, c.y, material);
-      mesh.userData.cell = c;
-      meshes.set(c, mesh);
+    placing = stand(cells);
+    const lifted = drag?.moved ? drag.group : null;
+    for (const p of placing.parts) {
+      if (lifted?.includes(p.cell)) continue;
+      const mesh = meshOf(p, placing.parts, material);
+      mesh.userData.cell = p.cell;
+      meshes.set(p.cell, mesh);
       ship.add(mesh);
+    }
+    for (const strut of placing.struts) {
+      if (!lifted?.includes(strut.cell)) ship.add(new THREE.Mesh(merge([{ pieces: [rod(strut.from, strut.to, 0.07, 0x6b7385)] }]), material));
     }
     highlight();
   }
@@ -165,13 +184,14 @@ export function createBuilder(catalog, { design, launch, library }) {
     bands.clear();
     const stages = toStages(catalog, cells);
     if (stages.length < 2) return;
-    const left = Math.min(...cells.map((c) => worldX(c.x, c.id))) - 2.4;
+    const left = Math.min(...placing.parts.filter((p) => p.face === 'stack').map((p) => p.x - p.r)) - 1.2;
     stages.forEach((parts, i) => {
       const low = floor[Math.min(...parts.map((c) => c.y))];
       const high = floor[Math.max(...parts.map((c) => c.y + rowsOf(catalog, c.id)))];
       const band = new THREE.Mesh(new THREE.BoxGeometry(0.3, Math.max(0.2, high - low - 0.15), 0.3),
         new THREE.MeshBasicMaterial({ color: STAGE_COLOURS[i % STAGE_COLOURS.length] }));
-      band.position.set(left, (low + high) / 2, 0);
+      // Behind the plane of the ship, so that wings pass in front of it.
+      band.position.set(left, (low + high) / 2, -1.4);
       bands.add(band);
     });
   }
@@ -191,7 +211,10 @@ export function createBuilder(catalog, { design, launch, library }) {
     const look = new THREE.MeshBasicMaterial({ color: 0x6bff9e, transparent: true, opacity: 0.55 });
     for (const { x, y } of openSpots(catalog, without, id)) {
       const mesh = new THREE.Mesh(dot, look);
-      mesh.position.set((x - CENTRE) * CELL_WIDTH, (floor[y] + floor[y + rowsOf(catalog, id)]) / 2, 0);
+      const spot = stand([...without, { id, x, y }]).parts.at(-1);
+      if (spot.face === 'stack') mesh.position.set(spot.x, (floor[y] + floor[y + rowsOf(catalog, id)]) / 2, 0);
+      else if (spot.face === 'top') mesh.position.set(spot.x, spot.y + 0.35, 0);
+      else mesh.position.set(spot.x + Math.cos(spot.yaw) * 0.25, spot.y + spot.h / 2, spot.z - Math.sin(spot.yaw) * 0.25);
       marks.add(mesh);
     }
   }
@@ -254,13 +277,16 @@ export function createBuilder(catalog, { design, launch, library }) {
     if (!point) return null;
     let row = 0;
     while (row < floor.length - 2 && floor[row + 1] < point.y) row++;
-    return { x: point.x / CELL_WIDTH + CENTRE, y: row + (point.y - floor[row]) / (floor[row + 1] - floor[row]), ray };
+    // The nearest column, and how far to its left or right the pointer is.
+    const at = placing.columns;
+    const column = at.reduce((best, x, i) => (Math.abs(point.x - x) < Math.abs(point.x - at[best]) ? i : best), 0);
+    return { x: column + (point.x - at[column]) / 3, y: row + (point.y - floor[row]) / (floor[row + 1] - floor[row]), ray };
   }
 
   function pick(e) {
     const at = aim(e);
     if (!at) return null;
-    const hit = ray.intersectObjects(ship.children, false)[0];
+    const hit = ray.intersectObjects(ship.children.filter((m) => m.userData.cell), false)[0];
     return hit?.object.userData.cell ?? occupant(catalog, cells, Math.round(at.x), Math.floor(at.y)) ?? null;
   }
 
@@ -276,25 +302,30 @@ export function createBuilder(catalog, { design, launch, library }) {
       if (drag.group.length === 1) {
         drag.target = snap(catalog, rest, root.id, at.x, at.y);
         const t = drag.target;
-        return showGhost(t ? [meshFor(root.id, t.x, t.y, ghostMaterial)] : null);
+        return showGhost(t ? phantom(rest, [{ id: root.id, x: t.x, y: t.y }]) : null);
       }
       const dx = x - root.x, dy = y - root.y;
       if (move(catalog, cells, drag.group, dx, dy)) drag.target = { dx, dy };
       return showGhost(drag.target
-        ? drag.group.map((c) => meshFor(c.id, c.x + dx, c.y + dy, ghostMaterial)) : null);
+        ? phantom(rest, drag.group.map((c) => ({ id: c.id, x: c.x + dx, y: c.y + dy }))) : null);
     }
     drag.target = snap(catalog, cells, drag.id, at.x, at.y);
     const t = drag.target;
-    if (!t) return showGhost(null);
-    const parts = [meshFor(drag.id, t.x, t.y, ghostMaterial)];
-    if (symmetry && t.x !== CENTRE) parts.push(meshFor(drag.id, mirrored(t.x), t.y, ghostMaterial));
-    showGhost(parts);
+    showGhost(t ? shadow(drag.id, t) : null);
+  }
+
+  // A new part where it would go, with its mirror image if symmetry is on.
+  function shadow(id, { x, y }) {
+    const moved = [{ id, x, y }];
+    if (symmetry && x !== CENTRE && !occupant(catalog, cells, mirrored(x), y)) moved.push({ id, x: mirrored(x), y });
+    return phantom(cells, moved);
   }
 
   function startCarry(next) {
     drag = next;
     selected = null;
     ring.visible = false;
+    hint.textContent = describe(drag.id);
     rebuild();
     showSpots(drag.id, drag.group ? cells.filter((c) => !drag.group.includes(c)) : cells);
   }
@@ -377,7 +408,9 @@ export function createBuilder(catalog, { design, launch, library }) {
     }
     if (drag) return drop(e);
     if (moved) return;
-    if (cell) {
+    // With a side part in hand, a tap on a hull fixes it there.
+    const attach = held && isRadial(catalog, held) && cell && !isRadial(catalog, cell.id);
+    if (cell && !attach) {
       selected = cell;
       held = null;
       update();
@@ -386,8 +419,11 @@ export function createBuilder(catalog, { design, launch, library }) {
       const to = at && snap(catalog, cells, held, at.x, at.y);
       showGhost(null);
       // A tap far from the ship only puts the shelf part away again.
-      if (to && to.mode !== 'float') place(held, to.x, to.y);
-      else {
+      if (to && to.mode !== 'float') {
+        const id = held;
+        if (attach) held = null;
+        place(id, to.x, to.y);
+      } else {
         held = null;
         note = '';
         update();
@@ -403,8 +439,8 @@ export function createBuilder(catalog, { design, launch, library }) {
 
   function preview(e) {
     const at = aim(e);
-    const to = at && !pick(e) && snap(catalog, cells, held, at.x, at.y);
-    showGhost(to ? [meshFor(held, to.x, to.y, ghostMaterial)] : null);
+    const to = at && (isRadial(catalog, held) || !pick(e)) && snap(catalog, cells, held, at.x, at.y);
+    showGhost(to ? shadow(held, to) : null);
   }
 
   function zoom(factor) {
@@ -462,11 +498,21 @@ export function createBuilder(catalog, { design, launch, library }) {
     for (const node of shelf.children) node.setAttribute('aria-pressed', node.dataset.part === held);
   }
 
+  function open(group) {
+    drawer = group;
+    for (const node of shelf.children) node.hidden = Boolean(drawer) && catalog.parts[node.dataset.part].group !== drawer;
+    for (const node of drawers.children) node.setAttribute('aria-pressed', node.dataset.group === drawer);
+    shelf.scrollLeft = 0;
+  }
+
   function describe(id) {
     const p = catalog.parts[id];
     return [`${p.name}: ${number(p.dry)} kg`,
       p.fuel && `${number(p.fuel)} kg Treibstoff`, p.thrust && `${number(p.thrust / 1000)} kN, Isp ${p.isp} s`,
-      p.gas && `+${p.gas} m/s Düsengas`, p.streamlined && 'weniger Luftwiderstand', p.solar && `+${p.solar} Strom/s`, p.battery && `Akku ${p.battery}`, p.range && `Funk ${number(p.range / 1000)} km`,
+      p.gas && `+${p.gas} m/s Düsengas`, p.streamlined && 'weniger Luftwiderstand', p.solar && `+${p.solar} Strom/s`,
+      p.wing && `ausgefahren +${p.wing} Strom/s (Taste 0)`, p.battery && `Akku ${p.battery}`,
+      p.range && `Funk ${number(p.range / 1000)} km`, p.command && !p.crew && 'steuert ohne Besatzung',
+      isRadial(catalog, id) && id !== 'legs' && 'wird am Rumpf befestigt',
     ].filter(Boolean).join(' · ');
   }
 
@@ -478,8 +524,12 @@ export function createBuilder(catalog, { design, launch, library }) {
     if (cells.length) {
       const stages = createStages({ ...catalog, starterRocket: [cells.map((c) => ({ id: c.id }))] });
       const gear = equipment(catalog.parts, [{ parts: cells.map((c) => c.id) }]);
-      lines.push(element('p', { textContent: `${cells.length} Teile · ${(totalMass(stages) / 1000).toFixed(1)} t` }));
-      lines.push(element('p', { textContent: `Akku ${gear.battery} · Solar ${gear.solar.toFixed(2)}/s · Funk ${number(gear.range / 1000)} km` }));
+      const whole = [{ parts: cells.map((c) => c.id) }];
+      const unfolded = equipment(catalog.parts, whole, 1).solar;
+      lines.push(element('p', { textContent: `${cells.length} Teile · ${(totalMass(stages) / 1000).toFixed(1)} t` +
+        (crewed(catalog.parts, whole) ? '' : ' · unbemannt') }));
+      lines.push(element('p', { textContent: `Akku ${gear.battery} · Solar ${gear.solar.toFixed(2)}/s` +
+        (unfolded > gear.solar ? ` (ausgefahren ${unfolded.toFixed(2)}/s)` : '') + ` · Funk ${number(gear.range / 1000)} km` }));
     }
     if (problems.length) lines.push(...problems.map((p) => element('p', { className: 'problem', textContent: p })));
     else {
@@ -487,7 +537,8 @@ export function createBuilder(catalog, { design, launch, library }) {
       lines.push(...stats.map((s, i) => {
         const line = element('p', {
           className: s.twr < 1 && i === 0 ? 'problem' : '',
-          textContent: `Stufe ${i + 1}: ${number(s.deltaV)} m/s · Schub/Gewicht ${s.twr.toFixed(2)}`,
+          textContent: s.twr ? `Stufe ${i + 1}: ${number(s.deltaV)} m/s · Schub/Gewicht ${s.twr.toFixed(2)}`
+            : `Stufe ${i + 1}: Nutzlast ohne Antrieb`,
         });
         if (stats.length > 1) line.style.borderLeft = `4px solid ${STAGE_COLOURS[i % STAGE_COLOURS.length]}`;
         line.style.paddingLeft = stats.length > 1 ? '4px' : '';
@@ -519,9 +570,15 @@ export function createBuilder(catalog, { design, launch, library }) {
     button('Zentrieren', () => { view.yaw = 0.35; frameShip(); }),
     button('Standard', () => load(STARTER)),
     button('Mond', () => load(MOON_SHIP)),
+    button('Satellit', () => load(SATELLITE)),
     button('Leeren', () => load([])),
     button('Meine Schiffe', () => library.open(() => cells, load)));
   actions.append(removeButton, launchButton, button('Schließen', () => dialog.close()));
+  drawers.append(...DRAWERS.map(([group, label]) => {
+    const node = button(label, () => open(group));
+    node.dataset.group = group;
+    return node;
+  }));
 
   dialog.addEventListener('keydown', (e) => {
     // Flight keys must not act while building.
@@ -556,6 +613,7 @@ export function createBuilder(catalog, { design, launch, library }) {
       if (!renderer) {
         setup();
         shelf.append(...Object.keys(catalog.parts).map(card));
+        open('');
       }
       resize();
       update();

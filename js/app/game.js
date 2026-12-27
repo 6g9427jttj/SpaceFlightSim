@@ -3,7 +3,7 @@ import { createClock } from '../core/loop.js';
 import { predict } from '../core/coast.js';
 import { propagate } from '../core/orbit.js';
 import { createSim, tick, stage, cycleAssist, assistModes, effectiveWarp, limitWarp, thrusting,
-  openChute, undock, transferFuel, WARPS } from '../core/sim.js';
+  openChute, undock, transferFuel, toggleWings, WARPS } from '../core/sim.js';
 import { nextStop, skipIndex } from '../core/warp.js';
 import { nodePreview } from '../core/node.js';
 import { target, targetIds, targetState, cycleTarget, STATION } from '../core/station.js';
@@ -144,6 +144,7 @@ export async function startGame(view) {
       if (!skip) say(sim.state.status === 'flying' ? 'Kein Ereignis in Sicht' : 'Vorspulen geht nur im Flug');
     },
     Digit9: () => photo(),
+    Digit0: () => { if (toggleWings(sim)) sound.clunk(); },
     KeyB: () => { if (!sim.state.node) panels.addNode(); else sim.state.node = null; },
     KeyP: () => openChute(sim),
     KeyU: () => { if (sim.state.status === 'docked') { undock(sim); sound.clunk(); } },
@@ -194,7 +195,7 @@ export async function startGame(view) {
   });
   const options = createOptions({
     actions: [...view.keyList, ['KeyC', 'Ziel wählen'], ['Digit4', 'Schiff parken'], ['Digit5', 'Ziel steuern'],
-      ['Digit6', 'Treibstoff geben'], ['Digit8', 'Vorspulen'], ['Digit9', 'Fotomodus'], ...(view.threeD ? [['Digit7', 'Flagge setzen']] : [])],
+      ['Digit6', 'Treibstoff geben'], ['Digit8', 'Vorspulen'], ['Digit9', 'Fotomodus'], ['Digit0', 'Solarflügel auf/zu'], ...(view.threeD ? [['Digit7', 'Flagge setzen']] : [])],
     bindings, sound,
   });
   const log = createMissionLog({ missions, done: () => done });
@@ -283,7 +284,7 @@ export async function startGame(view) {
         : o.id === STATION ? targetState(sim.system, { ...s, body: 'home' }, STATION, shown.time)
           : targetState(sim.system, { ...s, body: o.body }, o.id, shown.time);
       return {
-        id: o.id, name: o.name, body: o.body, r: at.r, v: at.v, stages: o.stages,
+        id: o.id, name: o.name, body: o.body, r: at.r, v: at.v, stages: o.stages, panels: o.deploy ? 1 : 0,
         landed: o.status === 'landed', selected: aim?.id === o.id,
       };
     });

@@ -1,5 +1,6 @@
 // Personal bests and flags, kept across flights.
 import { sub, len, vec } from './vec.js';
+import { crewed } from './vessel.js';
 
 export const MAX_FLAGS = 20;
 export const PAD_CLEARANCE = 100; // m: flags are planted away from the launch site
@@ -45,6 +46,7 @@ export function track(records, sim, before) {
 export function flagProblem(records, sim) {
   const s = sim.state;
   if (s.status !== 'landed') return 'Zuerst landen';
+  if (!crewed(sim.parts, s.stages)) return 'Ohne Besatzung keine Flagge';
   if (s.body === 'home' && len(sub(s.r, vec(0, sim.system.home.radius))) < PAD_CLEARANCE) return 'Nicht auf dem Startplatz';
   if (records.flags.some((f) => f.body === s.body && len(sub(f.r, s.r)) < 20)) return 'Hier steht schon eine Flagge';
   return null;

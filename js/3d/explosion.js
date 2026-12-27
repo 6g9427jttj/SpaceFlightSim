@@ -2,7 +2,7 @@
 // Local frame: origin at the point of the event.
 import * as THREE from '../../vendor/three/three.min.js';
 import { reducedMotion } from '../app/settings.js';
-import { merge, partMaterial } from './models.js';
+import { merge, shipMaterial } from './models.js';
 
 export function puff() {
   const canvas = document.createElement('canvas');
@@ -17,7 +17,7 @@ export function puff() {
   return new THREE.CanvasTexture(canvas);
 }
 
-export function createExplosion() {
+export function createExplosion(environment) {
   const group = new THREE.Group();
   group.visible = false;
   const map = puff();
@@ -25,7 +25,7 @@ export function createExplosion() {
   const fire = Array.from({ length: 26 }, () => sprite(THREE.AdditiveBlending));
   const smoke = Array.from({ length: 18 }, () => sprite(THREE.NormalBlending));
   group.add(...smoke, ...fire);
-  const debrisMaterial = partMaterial({ emissive: 0x220a00 });
+  const debrisMaterial = shipMaterial(environment, { emissive: 0x220a00 });
   let debris = [];
   let age = 0, size = 1, ground = false;
   const up = new THREE.Vector3(), step = new THREE.Vector3();
@@ -128,9 +128,9 @@ export function createExplosion() {
 
 // A stage that has just been let go: it drifts back from the ship, tumbling slowly.
 // Positions are in the ship's frame, so it travels along with the ship.
-export function createDiscard() {
+export function createDiscard(environment) {
   const group = new THREE.Group();
-  const material = partMaterial();
+  const material = shipMaterial(environment);
   let mesh = null, age = 0;
 
   function clear() {

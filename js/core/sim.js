@@ -25,6 +25,8 @@ const BODY_DRAG = 3; // drag area of the bare ship, m²
 // Above `ablate` the shield burns away; above `fragile` exposed outer parts are lost.
 export const HEAT = { gain: 1 / 6e7, seconds: 4, bare: 1, shielded: 5, ablate: 1, wear: 0.012, fragile: 0.7 };
 const FRAGILE = ['solar', 'antenna', 'dish'];
+// Folding solar wings: time to open, and the air pressure in Pa that warns of and causes their loss.
+export const WING = { seconds: 2.5, warn: 1500, tear: 3000 };
 // Meeting something faster than this destroys the ship.
 export const CRASH = { distance: 4, speed: 4 };
 export const SAVE_VERSION = 1;
@@ -60,6 +62,8 @@ export function createSim(bodies, catalog, attitude = planar) {
     visitedMoon: false,
     stationFuel: 6000,
     charge: 0,
+    deploy: false, // solar wings wanted open
+    panels: 0, // how far they are out, 0 to 1
     fleet: [], // craft left behind: { id, name, body, t, r, v, status, stages }
     craftCount: 0,
     name: null,
@@ -92,6 +96,33 @@ export function stage(sim) {
   s.stages.shift();
   s.gas = Math.min(s.gas, gasCapacity(sim.parts, s.stages));
   return true;
+}
+
+export const airDensity = (body, height) => (body.atmosphere && height < body.atmosphere.top
+  ? body.atmosphere.density * Math.exp(-Math.max(0, height) / body.atmosphere.scale) : 0);
+
+// The push of the air on anything sticking out, in Pa.
+export function airPressure(sim) {
+  const s = sim.state;
+  if (s.status !== 'flying') return 0;
+  const body = sim.system[s.body];
+  return 0.5 * airDensity(body, len(s.r) - body.radius) * dot(s.v, s.v);
+}
+
+export const hasWings = (sim) => sim.state.stages.some((st) => st.parts.some((id) => sim.parts[id].wing));
+
+// Opens or folds the solar wings.
+export function toggleWings(sim) {
+  const s = sim.state;
+  if (s.status === 'crashed') return false;
+  if (!hasWings(sim)) s.message = 'Kein Solarflügel an Bord';
+  else if (!s.deploy && airPressure(sim) > WING.tear) s.message = 'Zu viel Luftdruck für die Solarflügel';
+  else {
+    s.deploy = !s.deploy;
+    s.message = s.deploy ? 'Solarflügel fahren aus' : 'Solarflügel fahren ein';
+    return true;
+  }
+  return false;
 }
 
 // Extra modes appear when there is something to point at.
@@ -264,9 +295,7 @@ function integrate(sim, dt) {
   const extra = sim.attitude.extra(s);
   const mass = totalMass(s.stages);
   const burned = flow * burnTime;
-  const air = body.atmosphere;
-  const height = len(s.r) - body.radius;
-  const density = air && height < air.top ? air.density * Math.exp(-Math.max(0, height) / air.scale) : 0;
+  const density = airDensity(body, len(s.r) - body.radius);
   // A pointed tip lets the air slip past.
   const shape = s.stages.some((st) => st.parts.some((id) => sim.parts[id].streamlined)) ? 0.6 : 1;
   const area = BODY_DRAG * shape + CHUTE.area * s.chute * s.chute;
@@ -303,6 +332,9 @@ function integrate(sim, dt) {
   }
   if (s.chute > 0) s.chute = Math.min(1, s.chute + dt / CHUTE.seconds);
   heat(sim, density, dt);
+  if (s.panels > 0 && 0.5 * density * dot(s.v, s.v) > WING.tear) {
+    strip(sim, (id) => sim.parts[id].wing, 'Abgerissen');
+  }
 }
 
 function destroy(sim, message, speed, cause) {
@@ -329,23 +361,30 @@ function heat(sim, density, dt) {
   if (s.heat > heatLimit(sim)) destroy(sim, 'Beim Wiedereintritt verglüht', len(s.v), 'heat');
 }
 
-// Solar cells and aerials in the airstream do not last.
+// Solar cells and aerials in the airstream do not last; folded wings are safe.
 function burnOff(sim) {
+  const open = sim.state.panels > 0;
+  strip(sim, (id) => FRAGILE.includes(id) || (open && Boolean(sim.parts[id].wing)), 'Verglüht');
+}
+
+// Takes lost parts off the ship.
+function strip(sim, gone, word) {
   const s = sim.state;
   const lost = [];
   for (const stage of s.stages) {
-    if (!stage.parts.some((id) => FRAGILE.includes(id))) continue;
+    if (!stage.parts.some(gone)) continue;
     for (const id of stage.parts) {
-      if (!FRAGILE.includes(id)) continue;
+      if (!gone(id)) continue;
       lost.push(sim.parts[id].name);
       stage.dry -= sim.parts[id].dry;
     }
-    stage.parts = stage.parts.filter((id) => !FRAGILE.includes(id));
-    if (stage.cells) stage.cells = stage.cells.filter((c) => !FRAGILE.includes(c.id));
+    stage.parts = stage.parts.filter((id) => !gone(id));
+    if (stage.cells) stage.cells = stage.cells.filter((c) => !gone(c.id));
   }
   if (!lost.length) return;
+  if (!hasWings(sim)) { s.deploy = false; s.panels = 0; }
   s.charge = Math.min(s.charge, equipment(sim.parts, s.stages).battery);
-  s.message = `Verglüht: ${[...new Set(lost)].join(', ')}`;
+  s.message = `${word}: ${[...new Set(lost)].join(', ')}`;
 }
 
 // How well the shield protects, 0 to 1. It sits under the capsule: it works once the
@@ -418,6 +457,8 @@ export function tick(sim, input = {}) {
   const s = sim.state;
   const spent = steer(sim, input) ?? 0;
   if (s.status === 'crashed') return;
+  // The wings move in real time, like the other controls. Their springs need no power.
+  s.panels = Math.max(0, Math.min(1, s.panels + (s.deploy ? STEP : -STEP) / WING.seconds));
   const start = s.time;
   advance(sim);
   if (s.status !== 'crashed') updatePower(sim, s.time - start, spent);
@@ -490,6 +531,7 @@ const goodStages = (sim, stages) => Array.isArray(stages) && stages.length > 0 &
 export function restore(sim, text) {
   const data = JSON.parse(text);
   const ok = data?.version === SAVE_VERSION && Number.isFinite(data.time) &&
+    (data.panels === undefined || Number.isFinite(data.panels)) &&
     Number.isFinite(data.r?.x) && Number.isFinite(data.v?.x) && Number.isFinite(data.angle) &&
     sim.system[data.body] && (!sim.state.q || Number.isFinite(data.q?.w)) && goodStages(sim, data.stages) &&
     (data.fleet === undefined || (Array.isArray(data.fleet) && data.fleet.every((c) => sim.system[c?.body] &&

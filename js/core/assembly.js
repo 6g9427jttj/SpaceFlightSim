@@ -1,6 +1,6 @@
 // Editing a design: placing, snapping, inserting, moving and removing parts on the grid.
 // Pure functions on cell lists [{ id, x, y }]; every change returns a new list, or null if impossible.
-import { GRID, MAX_PARTS, rowsOf } from './design.js';
+import { GRID, MAX_PARTS, rowsOf, isRadial } from './design.js';
 
 export const CENTRE = Math.floor(GRID.width / 2);
 export const mirrored = (x) => GRID.width - 1 - x;
@@ -14,13 +14,16 @@ const inside = (catalog, id, x, y) =>
 export const isFree = (catalog, cells, id, x, y) => inside(catalog, id, x, y) &&
   Array.from({ length: rowsOf(catalog, id) }, (_, i) => !occupant(catalog, cells, x, y + i)).every(Boolean);
 
-// Whether a part placed here would touch one that is already there.
+// Whether a part placed here would hold on to one that is already there.
+// Sideways only hulls hold anything; a side part needs a hull next to it.
 export function touches(catalog, cells, id, x, y) {
   const rows = rowsOf(catalog, id);
+  const hull = (c) => Boolean(c) && !isRadial(catalog, c.id);
   for (let i = 0; i < rows; i++) {
-    if (occupant(catalog, cells, x - 1, y + i) || occupant(catalog, cells, x + 1, y + i)) return true;
+    if (hull(occupant(catalog, cells, x - 1, y + i)) || hull(occupant(catalog, cells, x + 1, y + i))) return true;
   }
-  return Boolean(occupant(catalog, cells, x, y - 1) || occupant(catalog, cells, x, y + rows));
+  const below = occupant(catalog, cells, x, y - 1), above = occupant(catalog, cells, x, y + rows);
+  return isRadial(catalog, id) ? hull(below) || hull(above) : Boolean(below || above);
 }
 
 // Free places that connect to the ship, for the given part.
@@ -44,12 +47,39 @@ function open(catalog, cells, y, rows) {
   return null;
 }
 
+// A side part goes onto the hull under the pointer, on the side the pointer is closer to.
+function snapSide(catalog, cells, id, x, y) {
+  const column = Math.round(x);
+  const row = Math.max(0, Math.min(GRID.height - 1, Math.floor(y)));
+  const free = (cx, cy) => (isFree(catalog, cells, id, cx, cy) && touches(catalog, cells, id, cx, cy)
+    ? { x: cx, y: cy, mode: 'place' } : null);
+  const hit = occupant(catalog, cells, column, row);
+  if (hit && !isRadial(catalog, hit.id)) {
+    const side = x >= column ? 1 : -1;
+    const top = hit.y + rowsOf(catalog, hit.id);
+    // Near the upper edge of a column's last part it goes on top.
+    const above = y > top - 0.3 ? free(column, top) : null;
+    return above ?? free(column + side, row) ?? free(column - side, row) ?? free(column, top);
+  }
+  if (!hit) {
+    const here = free(column, row);
+    if (here) return here;
+  }
+  let best = null, reach = 1.6;
+  for (const spot of openSpots(catalog, cells, id)) {
+    const d = Math.hypot(spot.x - x, spot.y + 0.5 - y);
+    if (d < reach) { reach = d; best = spot; }
+  }
+  return best && { ...best, mode: 'place' };
+}
+
 // Where a part held at grid position (x, y) would go. `y` may be fractional: its fraction
 // tells whether the pointer is in the lower or upper half of a part.
 // Returns { x, y, mode: 'place' | 'insert' | 'float' } or null.
 export function snap(catalog, cells, id, x, y) {
   const column = Math.round(x);
   if (column < 0 || column >= GRID.width || y < -1 || y > GRID.height + 1) return null;
+  if (isRadial(catalog, id)) return snapSide(catalog, cells, id, x, y);
   const rows = rowsOf(catalog, id);
   const row = Math.max(0, Math.min(GRID.height - rows, Math.floor(y - (rows - 1) / 2)));
   if (!cells.length) return { x: column, y: row, mode: 'place' };

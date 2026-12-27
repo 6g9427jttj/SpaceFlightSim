@@ -22,6 +22,18 @@ Diese Datei beschreibt, was das Spiel kann, wo die Regeln stehen und was noch fe
 | Baukasten mit Ziehen und Einrasten | `core/assembly.js` | `3d/builder.js` | Rasterbaukasten `app/dialogs.js` | `assembly.js` wiederverwenden; nur Zeigen und Treffererkennung in 2D schreiben |
 | Detaillierte Teile | Maße aus `data/parts.json`, Anordnung aus `layout()` | `3d/models.js` | Rechtecke | Eigene 2D-Zeichnung je Teil |
 | Sparsames Rendern | – | siehe unten | – | HUD mit 15 Hz wirkt schon in 2D |
+| Anbauteile liegen am Rumpf an | `core/mount.js`: Nachbarrümpfe berühren sich, Seitenteile liegen flach auf der Hülle und zeigen nach außen | `3d/ship.js`, `3d/builder.js` | Zeichnet weiter auf dem Raster | Bei Bedarf die Spaltenpositionen aus `mount()` übernehmen |
+| Sondenkern und Satelliten | `command`, `crew` in `data/parts.json`; `checkDesign` in `core/design.js`; `crewed` in `core/vessel.js` | `3d/models.js` | Vollständig, mit einfacher Zeichnung | – |
+| Ausfahrbare Solarflügel | `WING`, `toggleWings` in `core/sim.js`; `equipment` in `core/power.js` | `3d/models.js`, `3d/ship.js` | Vollständig, mit einfacher Zeichnung | – |
+
+## Satelliten und Solarflügel
+
+- Ein Sondenkern steuert ohne Besatzung (Akku 150, Funk 3.000 km). Jedes Schiff braucht eine Kommandokapsel oder einen Sondenkern, der in der obersten Stufe sitzt.
+- Ohne Besatzung darf die oberste von mehreren Stufen eine reine Nutzlast ohne Tank und Triebwerk sein. Geparkt heißt ein solches Schiff „Sonde“, und Flaggen setzt nur eine Besatzung.
+- Solarflügel: Taste 0 oder Knopf „Solar auf“ / „Solar zu“. Aus- und Einfahren dauert 2,5 s. Eingefahren liefern sie nichts, ganz ausgefahren 1,6 je Sekunde und Flügel (Solarzellen: 0,4).
+- Ab 1.500 Pa Staudruck warnt die Anzeige. Über 3.000 Pa lassen sie sich nicht ausfahren, und ausgefahrene reißen ab. Ausgefahren verglühen sie beim Wiedereintritt wie andere Außenteile.
+- Geparkte Schiffe behalten die Stellung. Mit offenen Flügeln bleiben sie als Relais aktiv, auch wenn der Akku leer ist.
+- Die Vorlage „Satellit“ im Baukasten bringt eine Sonde mit Parabolantenne, Antenne, Batterie, Solarzellen und zwei Flügeln.
 
 ## Hitze
 
@@ -41,6 +53,8 @@ Diese Datei beschreibt, was das Spiel kann, wo die Regeln stehen und was noch fe
 ## Baukasten (3D)
 
 - Teil aus dem Regal auf das Schiff ziehen, oder antippen und dann die Stelle antippen. Grüne Punkte zeigen freie Anschlüsse.
+- Die Fächer über dem Regal filtern die Teile: Antrieb, Steuerung, Strom & Funk, Ausrüstung.
+- Anbauteile (Solarzellen, Flügel, Antennen) sitzen immer am Rumpf: auf der angetippten Seite, sonst auf der anderen, nahe der Oberkante des obersten Teils obendrauf.
 - Nahe am Schiff rastet das Teil ein. Auf ein Teil gezogen, wird es davor oder dahinter eingeschoben (untere oder obere Hälfte).
 - Teile am Schiff lassen sich verschieben. Außerhalb der Baufläche losgelassen, sind sie entfernt.
 - **Spiegeln** setzt Seitenteile paarweise. **Modul** nimmt alles mit, was darüber hängt.
@@ -62,7 +76,10 @@ Gemessen auf einem Entwicklungsrechner: Die Simulation braucht rund 5 µs je Sch
 - Bleibt das Spiel unter 40 Bildern je Sekunde, sinkt die Auflösung schrittweise, bis auf 75 %.
 - Hinter dem offenen Baukasten wird der Flug nicht gezeichnet; der Baukasten zeichnet nur bei Änderungen.
 
-Auf echten Telefonen ist die Bildrate noch nicht gemessen.
+- Station und geparkte Schiffe werden ab 20 km Abstand nicht gezeichnet; dort wären sie kleiner als ein Bildpunkt.
+- Die neuen Modelle haben mehr Dreiecke und ein aufwendigeres Material. Mit Software-Rendering kostet ein Bild am Startplatz rund ein Drittel und im Orbit rund die Hälfte mehr als mit den alten Modellen.
+
+Auf echten Grafikkarten und Telefonen ist die Bildrate noch nicht gemessen.
 
 ## Landehilfe, Anflughilfe, Rekorde
 

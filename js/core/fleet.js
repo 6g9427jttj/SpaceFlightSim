@@ -2,7 +2,7 @@
 import { vec, len, unit, scale, sub, polar, angleOf } from './vec.js';
 import { frame3 } from './orbit3.js';
 import { equipment } from './power.js';
-import { gasCapacity } from './vessel.js';
+import { gasCapacity, crewed } from './vessel.js';
 import { craftState, findCraft, target, targetState, STATION } from './station.js';
 
 export const MAX_FLEET = 8;
@@ -23,10 +23,12 @@ export function parkProblem(system, s) {
   return null;
 }
 
-function asCraft(system, s) {
+const newName = (parts, s, number) => `${crewed(parts, s.stages) ? 'Schiff' : 'Sonde'} ${number}`;
+
+function asCraft({ system, parts }, s) {
   if (!s.craftId) {
     s.craftId = `craft${++s.craftCount}`;
-    s.name ??= `Schiff ${s.craftCount}`;
+    s.name ??= newName(parts, s, s.craftCount);
   }
   let r = s.r;
   if (s.status === 'landed') {
@@ -37,7 +39,7 @@ function asCraft(system, s) {
   return {
     id: s.craftId, name: s.name, body: s.body, t: s.time, r, v: s.v,
     status: s.status === 'landed' ? 'landed' : 'orbit',
-    stages: structuredClone(s.stages), charge: s.charge, gas: s.gas, ablator: s.ablator, peak: s.peak, visitedMoon: s.visitedMoon,
+    stages: structuredClone(s.stages), deploy: s.deploy, charge: s.charge, gas: s.gas, ablator: s.ablator, peak: s.peak, visitedMoon: s.visitedMoon,
   };
 }
 
@@ -49,7 +51,7 @@ export function park(sim) {
     s.message = problem;
     return null;
   }
-  const craft = asCraft(sim.system, s);
+  const craft = asCraft(sim, s);
   s.fleet.push(craft);
   // The ship now belongs to the fleet; this flight no longer carries its identity.
   s.craftId = s.name = null;
@@ -72,10 +74,12 @@ export function switchTo(sim, id) {
   if (!craft) return false;
   // Docked to it: only the seat changes.
   if (s.status === 'docked' && s.dockedTo === id) {
-    if (!s.name) s.name = `Schiff ${++s.craftCount}`;
+    if (!s.name) s.name = newName(sim.parts, s, ++s.craftCount);
     craft.gas ??= gasCapacity(sim.parts, craft.stages);
     craft.ablator ??= 1;
-    swap(s, craft, ['stages', 'name', 'charge', 'gas', 'ablator']);
+    craft.deploy ??= false;
+    swap(s, craft, ['stages', 'name', 'charge', 'gas', 'ablator', 'deploy']);
+    s.panels = s.deploy ? 1 : 0;
     s.message = `Steuerung: ${s.name}`;
     return true;
   }
@@ -86,15 +90,15 @@ export function switchTo(sim, id) {
       s.message = problem;
       return false;
     }
-    s.fleet.push(asCraft(sim.system, s));
+    s.fleet.push(asCraft(sim, s));
   }
   s.fleet.splice(s.fleet.indexOf(craft), 1);
   const at = craftState(sim.system, craft, s.time);
   // Its panels kept working while it was parked, about half the time in the sun.
-  const gear = equipment(sim.parts, craft.stages);
+  const gear = equipment(sim.parts, craft.stages, craft.deploy ? 1 : 0);
   const charge = Math.min(gear.battery, (craft.charge ?? gear.battery) + gear.solar * 0.5 * (s.time - craft.t));
   Object.assign(s, {
-    charge, gas: craft.gas ?? gasCapacity(sim.parts, craft.stages), heat: 0, ablator: craft.ablator ?? 1, name: craft.name, craftId: craft.id, body: craft.body, r: at.r, v: at.v, stages: craft.stages,
+    charge, deploy: Boolean(craft.deploy), panels: craft.deploy ? 1 : 0, gas: craft.gas ?? gasCapacity(sim.parts, craft.stages), heat: 0, ablator: craft.ablator ?? 1, name: craft.name, craftId: craft.id, body: craft.body, r: at.r, v: at.v, stages: craft.stages,
     status: craft.status === 'landed' ? 'landed' : 'flying', flown: true, peak: craft.peak,
     visitedMoon: craft.visitedMoon, orbit: null, node: null, throttle: 0, chute: 0,
     warpIndex: 0, rcs: vec(), inAir: false, selected: null, dockedTo: null, assist: 'hold',

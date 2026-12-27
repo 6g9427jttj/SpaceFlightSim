@@ -1,18 +1,22 @@
 // The rocket in flight: all parts merged into one mesh. Origin at the bottom of the stack, nose along +Y.
 import * as THREE from '../../vendor/three/three.min.js';
-import { layout, layoutHeight } from '../core/design.js';
+import { cellsOf, layoutHeight } from '../core/design.js';
+import { mount, footprint } from '../core/mount.js';
 import { reducedMotion } from '../app/settings.js';
-import { partPieces, legsAround, merge, partMaterial, stationPieces } from './models.js';
+import { grouped, placed, legsAround, merge, rod, shipMaterial, stationPieces } from './models.js';
 import { puff } from './explosion.js';
 
 const additive = (color, opacity) => new THREE.MeshBasicMaterial({
   color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
 });
 
-export function createShip(catalog) {
+// `environment` is what the hull mirrors.
+export function createShip(catalog, environment) {
   const group = new THREE.Group();
-  const material = partMaterial();
+  const material = shipMaterial(environment);
   const body = new THREE.Mesh(new THREE.BufferGeometry(), material);
+  // The folding wings are a mesh of their own, so that only they are rebuilt while moving.
+  const wingMesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
   const cone = new THREE.ConeGeometry(1, 1, 16, 1, true).rotateX(Math.PI).translate(0, -0.5, 0);
   const outer = additive(0xff8a2a, 0.55), inner = additive(0xbfd8ff, 0.8);
   const flames = new THREE.Group();
@@ -41,25 +45,39 @@ export function createShip(catalog) {
     new THREE.Sprite(plasmaInner),
     new THREE.Mesh(new THREE.ConeGeometry(1.15, 4, 20, 1, true).translate(0, 2, 0), plasmaOuter),
   );
-  group.add(body, flames, chute, plasma);
+  group.add(body, wingMesh, flames, chute, plasma);
 
   let built = '';
   let height = 0;
-  let pieces = []; // one entry per part, for breaking apart
+  // One entry per part, in ship coordinates, for breaking apart.
+  let solid = [], wings = [];
+  let foldable = [], wingsAt = -1; // the placed wings and how far out they are drawn
+
+  function buildWings(open) {
+    wingsAt = open;
+    wings = foldable.map(({ part, stage }) => ({ pieces: placed(grouped(part, open)), stage }));
+    wingMesh.geometry.dispose();
+    wingMesh.geometry = merge(wings);
+  }
 
   function build(stages) {
-    const parts = layout(catalog, stages);
-    height = layoutHeight(parts);
-    // layout() lists the parts stage by stage, lowest first.
-    const stageOf = stages.every((s) => s.cells) ? stages.flatMap((s, i) => s.cells.map(() => i)) : [];
-    pieces = parts.map(({ id, x, y, h }, i) => ({ id, pieces: partPieces(id, h || 0, Math.sign(x)), x, y, stage: stageOf[i] ?? 0 }))
-      .filter((p) => p.id !== 'legs');
-    if (parts.some((p) => p.id === 'legs')) {
-      const low = parts.filter((p) => p.y < 0.1 && p.id !== 'legs').map((p) => p.x);
-      pieces.push({ pieces: legsAround(low), x: 0, y: 0 });
-    }
+    const cells = cellsOf(catalog, stages);
+    const { parts, struts } = mount(catalog, cells);
+    height = layoutHeight(parts.filter((p) => p.face === 'stack'));
+    const stageOf = new Map();
+    stages.forEach((s, i) => s.cells?.forEach((c) => stageOf.set(c, i)));
+    const stageFor = (cell) => stageOf.get(cell) ?? 0;
+    const fixed = parts.filter((p) => p.id !== 'legs' && p.id !== 'solarWing');
+    solid = [
+      ...fixed.map((p) => ({ pieces: placed(grouped(p)), stage: stageFor(p.cell) })),
+      ...struts.map((s) => ({ pieces: [rod(s.from, s.to, 0.07, 0x6b7385)], stage: stageFor(s.cell) })),
+    ];
+    if (parts.some((p) => p.id === 'legs')) solid.push({ pieces: legsAround(footprint(parts)), stage: 0 });
+    foldable = parts.filter((p) => p.id === 'solarWing').map((part) => ({ part, stage: stageFor(part.cell) }));
+    wingsAt = -1;
+    wingMesh.visible = foldable.length > 0;
     body.geometry.dispose();
-    body.geometry = merge(pieces);
+    body.geometry = merge(solid);
 
     // One flame under each engine of the burning stage.
     flames.clear();
@@ -87,6 +105,8 @@ export function createShip(catalog) {
       built = key;
       build(state.stages);
     }
+    const open = Math.round((state.panels ?? 0) * 25) / 25;
+    if (open !== wingsAt) buildWings(open);
     group.quaternion.set(state.q.x, state.q.y, state.q.z, state.q.w);
     const still = reducedMotion();
 
@@ -124,10 +144,10 @@ export function createShip(catalog) {
     }
   }
 
-  return { group, update, get height() { return height; }, get pieces() { return pieces; } };
+  return { group, update, get height() { return height; }, get pieces() { return [...solid, ...wings]; } };
 }
 
-export function createStation() {
+export function createStation(environment) {
   // Built along +Y with the port at the origin.
-  return new THREE.Mesh(merge([{ pieces: stationPieces() }]), partMaterial());
+  return new THREE.Mesh(merge([{ pieces: stationPieces() }]), shipMaterial(environment));
 }

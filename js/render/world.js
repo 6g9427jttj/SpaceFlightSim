@@ -154,7 +154,7 @@ export function createRenderer(canvas, catalog) {
   }
 
   // The ship in metres; its position is the bottom of the capsule's column.
-  function drawParts(parts) {
+  function drawParts(parts, open = 0) {
     let legs = 0; // widest reach of the lowest parts, for the landing legs
     for (const { id, x, y: base, h } of parts) {
       const box = (width, color) => { ctx.fillStyle = color; ctx.fillRect(x - width / 2, -base - h, width, h - 0.08); };
@@ -168,6 +168,13 @@ export function createRenderer(canvas, catalog) {
         ctx.fill();
       };
       if (id === 'legs') legs = 1;
+      else if (id === 'probe') box(2, '#d9ae55');
+      else if (id === 'solarWing') {
+        // Seen from the front: folded it is a box on the hull, open a long panel.
+        const way = x < 0 ? -1 : 1;
+        ctx.fillStyle = '#2b5c9e';
+        ctx.fillRect(x - 0.5 * way, -base - 1.45, (0.6 + 4.4 * open) * way, 1.3);
+      }
       else if (id === 'battery') box(2.6, '#6bbf7a');
       else if (id === 'solar') { ctx.fillStyle = '#2b5c9e'; ctx.fillRect(x - 1.5, -base - 1.4, 3, 1.2); }
       else if (id === 'antenna' || id === 'dish') {
@@ -230,7 +237,7 @@ export function createRenderer(canvas, catalog) {
       ctx.fill();
     } else {
       ctx.scale(scale, scale);
-      drawParts(parts);
+      drawParts(parts, ship.panels ?? 0);
       const top = meters;
       if (ship.chute > 0) {
         const size = 2 + 7 * ship.chute;
@@ -305,7 +312,7 @@ export function createRenderer(canvas, catalog) {
       if (height / view.mpp < 18) marker(bottom, o.selected ? `▶ ${o.name}` : o.name, color);
       else {
         const angle = angleOf(o.landed ? o.r : scale(pro, -1));
-        drawShip({ stages: o.stages, angle, status: 'parked', throttle: 0, chute: 0 }, bottom, 0);
+        drawShip({ stages: o.stages, angle, status: 'parked', throttle: 0, chute: 0, panels: o.panels }, bottom, 0);
       }
     }
   }

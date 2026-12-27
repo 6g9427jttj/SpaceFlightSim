@@ -9,11 +9,12 @@ const DOCK_FLOW = 5;
 const GROUND_STATIONS = 6;
 
 // What a set of stages brings along: battery size, solar output and antenna range.
-export function equipment(parts, stages) {
+// `open` says how far the folding wings are out, 0 to 1; folded ones make nothing.
+export function equipment(parts, stages, open = 0) {
   const all = stages.flatMap((s) => s.parts).map((id) => parts[id]);
   return {
     battery: all.reduce((sum, p) => sum + (p.battery ?? 0), 0),
-    solar: all.reduce((sum, p) => sum + (p.solar ?? 0), 0),
+    solar: all.reduce((sum, p) => sum + (p.solar ?? 0) + (p.wing ?? 0) * open, 0),
     range: all.reduce((most, p) => Math.max(most, p.range ?? 0), 0),
   };
 }
@@ -41,7 +42,7 @@ export const powered = (s) => s.charge > 0.5;
 // One step of charging and draining. `spent` is what steering has used.
 export function updatePower(sim, dt, spent = 0) {
   const s = sim.state;
-  const gear = equipment(sim.parts, s.stages);
+  const gear = equipment(sim.parts, s.stages, s.panels);
   const gain = gear.solar && inSunlight(sim) ? gear.solar : 0;
   let charge = s.charge + (gain - USE.idle) * dt - spent;
   if (s.status === 'docked') {
@@ -83,7 +84,7 @@ export function link(sim) {
     p: add(c[craft.body], craftState(system, craft, s.time).r),
     range: equipment(parts, craft.stages).range,
     // A parked craft with solar cells keeps its radio running.
-    on: equipment(parts, craft.stages).solar > 0 || craft.charge > 0,
+    on: equipment(parts, craft.stages, craft.deploy ? 1 : 0).solar > 0 || craft.charge > 0,
   })).filter((r) => r.on && r.range);
   const queue = [{ p: add(c[s.body], s.r), range: equipment(parts, s.stages).range, via: [] }];
   const used = new Set();

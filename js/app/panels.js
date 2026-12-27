@@ -6,7 +6,7 @@ import { landing } from '../core/landing.js';
 import { flagProblem } from '../core/records.js';
 import { parkProblem } from '../core/fleet.js';
 import { link, powered } from '../core/power.js';
-import { heatLimit, shieldCover, thrusting, CHUTE, LIMITS } from '../core/sim.js';
+import { heatLimit, shieldCover, thrusting, hasWings, airPressure, CHUTE, LIMITS, WING } from '../core/sim.js';
 import { period } from '../core/orbit.js';
 import { burnTime } from '../core/vessel.js';
 import { len, dot, sub, unit, cross3 } from '../core/vec.js';
@@ -39,6 +39,7 @@ export function createPanels({ sim, missions, done, records, threeD, basis, skip
     <button type="button" data-key="KeyC">Ziel</button>
     <button type="button" data-key="Digit5">Steuern</button>
     <button type="button" data-key="Digit4">Parken</button>
+    <button type="button" data-key="Digit0">Solar auf</button>
     <button type="button" data-key="Digit7">Flagge</button>
     <button type="button" data-key="Digit8">Vorspulen</button>
   </nav>`);
@@ -131,6 +132,8 @@ export function createPanels({ sim, missions, done, records, threeD, basis, skip
     show('Digit5', Boolean(near?.craft));
     show('Digit4', !parkProblem(system, s));
     show('Digit7', threeD && !flagProblem(records(), sim()));
+    show('Digit0', s.status !== 'crashed' && hasWings(sim()));
+    setText(actions.querySelector('[data-key="Digit0"]'), s.deploy ? 'Solar zu' : 'Solar auf');
     const heading = skip();
     show('Digit8', s.status === 'flying' && (Boolean(heading) || !thrusting(s)));
     setText(actions.querySelector('[data-key="Digit8"]'), heading ? 'Stopp' : 'Vorspulen');
@@ -203,6 +206,8 @@ export function createPanels({ sim, missions, done, records, threeD, basis, skip
       }
     }
     if (s.chute > 0) notes.push('Fallschirm offen');
+    const flimsy = s.panels > 0 && airPressure(sim()) > WING.warn;
+    if (flimsy) notes.push('Solarflügel einfahren!');
     const down = landing(system, s);
     let brakeNow = false;
     if (down) {
@@ -227,7 +232,7 @@ export function createPanels({ sim, missions, done, records, threeD, basis, skip
     }
     extra.hidden = !notes.length;
     setText(extra, notes.join(' · '));
-    const danger = brakeNow || s.heat > 0.7 * heatLimit(sim());
+    const danger = brakeNow || flimsy || s.heat > 0.7 * heatLimit(sim());
     if (danger && s.status === 'flying') warn();
     extra.classList.toggle('danger', danger);
   }

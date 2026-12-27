@@ -7,7 +7,7 @@ import { frame3 } from '../core/orbit3.js';
 import { dockingGuide } from '../core/station.js';
 import { landing } from '../core/landing.js';
 import { LIMITS } from '../core/sim.js';
-import { box, rod, merge, partMaterial } from './models.js';
+import { box, rod, merge, partMaterial, environmentFor } from './models.js';
 import { apsisTimes } from '../core/orbit3.js';
 import { createLabels } from './labels.js';
 import { distance } from '../ui/hud.js';
@@ -21,6 +21,8 @@ import { attachGestures } from '../input/gestures.js';
 export const VIEWS = ['chase', 'cockpit', 'map'];
 const POINTS = 360;
 const toThree = (target, v) => target.set(v.x, v.y, v.z);
+// Farther away than this, another craft is smaller than a pixel.
+const SEEN = 20000;
 
 export function createScene(canvas, system, catalog) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, logarithmicDepthBuffer: true });
@@ -35,10 +37,11 @@ export function createScene(canvas, system, catalog) {
 
   const home = createPlanet(system.home.radius, false, sunDirection);
   const moon = createPlanet(system.moon.radius, true, sunDirection);
-  const ship = createShip(catalog);
-  const station = createStation();
-  const explosion = createExplosion();
-  const discard = createDiscard();
+  const environment = environmentFor(renderer, sunDirection);
+  const ship = createShip(catalog, environment);
+  const station = createStation(environment);
+  const explosion = createExplosion(environment);
+  const discard = createDiscard(environment);
   const site = createLaunchSite();
   const sunSprite = createSun(sunDirection);
   const halo = createHalo(system.home.radius, system.home.atmosphere.top * 0.6, sunDirection);
@@ -159,7 +162,7 @@ export function createScene(canvas, system, catalog) {
 
   function parkedCraft(id) {
     if (!parked.has(id)) {
-      const made = { ship: createShip(catalog), dot: dotMarker(0x8fd3ff, 8) };
+      const made = { ship: createShip(catalog, environment), dot: dotMarker(0x8fd3ff, 8) };
       scene.add(made.ship.group);
       parked.set(id, made);
     }
@@ -373,16 +376,16 @@ export function createScene(canvas, system, catalog) {
       if (!o.stages) {
         toThree(station.position, relative(add(centre, port)));
         station.quaternion.setFromUnitVectors(from, toThree(aim, pro));
-        station.visible = view !== 'map';
+        station.visible = view !== 'map' && len(sub(add(centre, port), eye)) < SEEN;
       } else {
         const craft = parkedCraft(o.id);
         marker = craft.dot;
         const nose = o.landed ? unit(o.r) : scale(pro, -1);
         const q = turnTowards(fromAxis(vec(0, 1), 0), vec(0, 1), nose, Math.PI);
-        craft.ship.update({ stages: o.stages, q, status: 'parked', throttle: 0, chute: 0, heat: 0 });
+        craft.ship.update({ stages: o.stages, q, status: 'parked', throttle: 0, chute: 0, heat: 0, panels: o.panels });
         const bottom = o.landed ? o.r : add(port, scale(pro, craft.ship.height));
         toThree(craft.ship.group.position, relative(add(centre, bottom)));
-        craft.ship.group.visible = view !== 'map';
+        craft.ship.group.visible = view !== 'map' && len(sub(add(centre, bottom), eye)) < SEEN;
       }
       marker.visible = view === 'map';
       marker.material.color.set(color);
