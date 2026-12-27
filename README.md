@@ -82,7 +82,9 @@ Seit Dezember 2026 wird an der 3D-Version weitergebaut. Zusätzlich zur 2D-Versi
 - [x] Neue Teilemodelle und Station mit Metall, Glas und Folie
 - [x] Anbauteile liegen flach am Rumpf an; Baukasten mit Fächern je Teilegruppe
 - [x] Unbemannte Satelliten mit Sondenkern und ausfahrbaren Solarflügeln (auch in 2D), Vorlage „Satellit“
-- [x] „Mondkurs“: legt aus einer niedrigen Umlaufbahn den Manöverknoten zum Mond an, unterwegs „Kurs korrigieren“ (auch in 2D)
+- [x] „Mondkurs“ und „Heimkurs“: legen den Manöverknoten für Hin- und Rückflug an, unterwegs mit Korrektur (auch in 2D)
+- [x] „Kreisen“ im Knotenfeld macht aus der Bahn am Knoten eine Kreisbahn (auch in 2D)
+- [x] Der Hitzeschild hält beim Rückflug vom Mond länger: Anflüge von etwa 30 bis 40 km gelingen
 - [x] Sparsameres Zeichnen
 - [x] Haupttriebwerk, Düsengastank und Raketenspitze (auch in 2D)
 - [x] Entwürfe unter eigenem Namen speichern („Meine Schiffe“, auch in 2D)

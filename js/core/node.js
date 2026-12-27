@@ -107,6 +107,18 @@ export function nodeToPlane(system, s, normal) {
   return true;
 }
 
+// Sets the burn at the node so that the path is a circle from there on.
+export function nodeToCircle(system, s) {
+  if (!s.node || s.status !== 'flying' || s.node.body !== s.body) return false;
+  const at = stateAt(system, s, Math.max(s.node.t, s.time));
+  const along = unit(cross3(cross3(at.r, at.v), at.r));
+  const dv = sub(scale(along, Math.sqrt(system[s.body].mu / len(at.r))), at.v);
+  const f = burnFrame(at.r, at.v);
+  s.node.dv = { prograde: dot(dv, f.prograde), radial: dot(dv, f.radial), normal: dot(dv, f.normal) };
+  s.node.left = null;
+  return true;
+}
+
 // Where the burn happens and the path that follows it.
 export function nodePreview(system, s) {
   if (!s.node || s.status !== 'flying' || s.node.body !== s.body) return null;

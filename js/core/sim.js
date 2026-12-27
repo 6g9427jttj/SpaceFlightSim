@@ -23,7 +23,7 @@ export const CHUTE = { altitude: 5000, speed: 250, area: 5000, seconds: 5 };
 const BODY_DRAG = 3; // drag area of the bare ship, m²
 // Heat is a single number: 1 destroys a bare ship, the shield raises that to 5.
 // Above `ablate` the shield burns away; above `fragile` exposed outer parts are lost.
-export const HEAT = { gain: 1 / 6e7, seconds: 4, bare: 1, shielded: 5, ablate: 1, wear: 0.012, fragile: 0.7 };
+export const HEAT = { gain: 1 / 6e7, seconds: 4, bare: 1, shielded: 5, ablate: 1, wear: 0.008, fragile: 0.7 };
 const FRAGILE = ['solar', 'antenna', 'dish'];
 // Folding solar wings: time to open, and the air pressure in Pa that warns of and causes their loss.
 export const WING = { seconds: 2.5, warn: 1500, tear: 3000 };

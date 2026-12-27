@@ -1,7 +1,7 @@
 // Panels that both versions share: context actions, maneuver node, missions, station.
-import { nodeVector, adjustNode, nodeToApsis, nodeToPlane, planeAngle, addNode } from '../core/node.js';
+import { nodeVector, adjustNode, nodeToApsis, nodeToPlane, nodeToCircle, planeAngle, addNode } from '../core/node.js';
 import { moonNormal } from '../core/bodies.js';
-import { transferKind, planTransfer } from '../core/transfer.js';
+import { transferKind, planTransfer, towardsHome } from '../core/transfer.js';
 import { target, targetIds, closestApproach, dockingGuide, hasPart, DOCK } from '../core/station.js';
 import { landing } from '../core/landing.js';
 import { flagProblem } from '../core/records.js';
@@ -26,6 +26,7 @@ function planeOf(system, s, kind) {
   return unit(cross3(near.at.r, near.at.v));
 }
 const NO_LINK = 'Keine Funkverbindung: Manöver können nicht geplant werden';
+const COURSES = { depart: 'Mondkurs', correct: 'Kurs korrigieren', return: 'Heimkurs', homing: 'Heimkurs korrigieren' };
 const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 
 export const isNarrow = () => window.matchMedia('(pointer: coarse), (max-width: 700px)').matches;
@@ -71,6 +72,7 @@ export function createPanels({ sim, missions, done, records, threeD, basis, skip
     </div>
     <div class="row"><button type="button" data-step>Schritt 10</button><button type="button" data-apsis="apo">zur Ap</button>
       <button type="button" data-apsis="peri">zur Pe</button>
+      <button type="button" data-circle>Kreisen</button>
       <button type="button" data-plane="moon">Mondebene</button><button type="button" data-plane="target">Zielebene</button><button type="button" data-delete>Löschen</button></div>
   </section>`);
   document.body.append(node);
@@ -89,6 +91,7 @@ export function createPanels({ sim, missions, done, records, threeD, basis, skip
       step = step === 100 ? 1 : step * 10;
       b.textContent = `Schritt ${step}`;
     } else if (b.dataset.apsis) nodeToApsis(system, state, b.dataset.apsis);
+    else if ('circle' in b.dataset) nodeToCircle(system, state);
     else if (b.dataset.plane) {
       const normal = planeOf(system, state, b.dataset.plane);
       if (!normal || !nodeToPlane(system, state, normal)) state.message = 'Die Bahn liegt schon in dieser Ebene';
@@ -126,7 +129,7 @@ export function createPanels({ sim, missions, done, records, threeD, basis, skip
     show('KeyB', s.status === 'flying' && !s.node);
     const course = !s.node && transferKind(system, s);
     show('Transfer', Boolean(course));
-    if (course) setText(actions.querySelector('[data-key="Transfer"]'), course === 'depart' ? 'Mondkurs' : 'Kurs korrigieren');
+    if (course) setText(actions.querySelector('[data-key="Transfer"]'), COURSES[course]);
     show('KeyP', s.status === 'flying' && !s.chute && Boolean(air) && height < CHUTE.altitude && hasPart(s, 'chute'));
     show('KeyU', s.status === 'docked');
     show('KeyG', s.status === 'docked');
@@ -255,12 +258,22 @@ export function createPanels({ sim, missions, done, records, threeD, basis, skip
       state.message = NO_LINK;
       return;
     }
+    const kind = transferKind(system, state);
     const plan = planTransfer(system, state);
-    state.message = plan
-      // A large sideways part of the burn is fuel that matching the planes first would save.
-      ? `Kurs geplant: nächster Punkt ${distance(Math.max(0, plan.periapsis))} über dem Mond` +
-        (Math.abs(plan.dv.normal) > 300 ? ' · sparsamer: erst „Mondebene“' : '')
-      : 'Keine Begegnung gefunden: erst die Bahn an die Mondebene angleichen';
+    if (plan?.onCourse) {
+      const where = towardsHome(kind) ? 'tiefster Punkt über der Heimat' : 'nächster Punkt über dem Mond';
+      state.message = `Der Kurs stimmt schon: ${where} ${distance(Math.max(0, plan.periapsis))}`;
+    } else if (towardsHome(kind)) {
+      state.message = plan
+        ? `Kurs geplant: tiefster Punkt ${distance(Math.max(0, plan.periapsis))} über der Heimat`
+        : 'Kein Heimkurs gefunden: erst eine niedrige, runde Bahn um den Mond fliegen';
+    } else {
+      state.message = plan
+        // A large sideways part of the burn is fuel that matching the planes first would save.
+        ? `Kurs geplant: nächster Punkt ${distance(Math.max(0, plan.periapsis))} über dem Mond` +
+          (Math.abs(plan.dv.normal) > 300 ? ' · sparsamer: erst „Mondebene“' : '')
+        : 'Keine Begegnung gefunden: erst die Bahn an die Mondebene angleichen';
+    }
   }
 
   return { update, addNode: newNode, addCourse: newCourse, tools };

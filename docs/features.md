@@ -40,7 +40,7 @@ Diese Datei beschreibt, was das Spiel kann, wo die Regeln stehen und was noch fe
 - Die Hitze ist eine Zahl. Sie folgt `Luftdichte × Tempo³` mit 4 s Trägheit und klingt außerhalb der Luft ab.
 - Ohne Schutz zerstört 1 das Schiff, mit voll wirkendem Hitzeschild 5.
 - Der Schild wirkt, wenn er in der untersten noch vorhandenen Stufe sitzt und voraus fliegt. Bis etwa 32° Abweichung vom Rückwärtsflug voll, ab 60° gar nicht, dazwischen gleitend.
-- Oberhalb von Hitze 1 brennt der Schild ab (1,2 % je Sekunde und Einheit darüber). Leer schützt er nicht mehr.
+- Oberhalb von Hitze 1 brennt der Schild ab (0,8 % je Sekunde und Einheit darüber). Leer schützt er nicht mehr.
 - Oberhalb von 0,7 ohne mindestens halben Schutz verglühen Solarzellen, Antenne und Parabolantenne.
 - Anzeige unten: Hitze in Prozent der Grenze, Zustand des Schilds, ab 70 % rot.
 
@@ -102,17 +102,22 @@ Die Bremshöhe ist eine Rechnung ohne Luftwiderstand und ohne den Treibstoffverb
 | Brenndauer | `burnTime` in `core/vessel.js`, auch über Stufen hinweg | Zeile im Knotenfeld: Dauer, Zündung in …, Warnung bei zu wenig Treibstoff | vorhanden | |
 | Kartennamen | `3d/labels.js`; Zeiten aus `apsisTimes` in `core/orbit3.js` | Ap, Pe, Mond, Station, Schiffe, Knoten, Begegnung, geplante Bahn | fehlt | Text auf dem Canvas |
 | Töne | `app/sound.js` | — | vorhanden | |
-| Mondkurs und Kurskorrektur | `core/transfer.js` | Knopf in der Aktionsleiste, Vorschau in der Karte | vorhanden | |
+| Mondkurs, Heimkurs, Kurskorrektur | `core/transfer.js` | Knopf in der Aktionsleiste, Vorschau in der Karte | vorhanden | |
+| Kreisbahn am Knoten | `nodeToCircle` in `core/node.js` | Knopf „Kreisen“ im Knotenfeld | vorhanden | |
 | Satellitenmissionen | `satellite` in `core/missions.js` | Missionsliste | vorhanden | |
 | Fotomodus | blendet alle Anzeigen aus | Taste 9 oder Menü | vorhanden | |
 
-## Mondkurs
+## Mondkurs und Heimkurs
 
 - **Mondkurs** erscheint in einer niedrigen Bahn um die Heimat (Periapsis über der Atmosphäre). Der Knoten zielt auf 40 km über dem Mond und liegt mindestens 2 Minuten voraus.
 - **Kurs korrigieren** erscheint auf dem Weg hinaus und rechnet eine kleine Korrektur in 2 Minuten.
 - Gesucht wird mit derselben Vorhersage, die auch die Karte zeichnet. Weil der Brennvorgang nicht augenblicklich ist, verschiebt sich die Ankunft etwas; dafür ist die Korrektur da.
 - Liegt die Bahn weit neben der Mondebene, kostet der Kurs viel Treibstoff. Die Meldung rät dann, zuerst „Mondebene“ zu wählen.
+- **Heimkurs** erscheint in einer niedrigen Bahn um den Mond. Der Knoten führt zurück, mit dem tiefsten Punkt bei 35 km über der Heimat.
+- **Heimkurs korrigieren** erscheint beim Zurückfallen, solange mehr als 700 km Höhe bleiben.
+- Stimmt der Kurs schon, gibt es keinen Knoten, nur die Meldung.
 - Wie jeder Knoten braucht der Kurs eine Funkverbindung.
+- **Kreisen** setzt den Brennvorgang am Knoten so, dass dort eine Kreisbahn entsteht, etwa zum Einbremsen am Mond (Knoten, „zur Pe“, „Kreisen“).
 
 ## Gemeinsame Funktionen (2D und 3D)
 
