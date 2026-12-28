@@ -24,6 +24,8 @@ Diese Datei beschreibt, was das Spiel kann, wo die Regeln stehen und was noch fe
 | Sparsames Rendern | – | siehe unten | – | HUD mit 15 Hz wirkt schon in 2D |
 | Anbauteile liegen am Rumpf an | `core/mount.js`: Nachbarrümpfe berühren sich, Seitenteile liegen flach auf der Hülle und zeigen nach außen | `3d/ship.js`, `3d/builder.js` | Zeichnet weiter auf dem Raster | Bei Bedarf die Spaltenpositionen aus `mount()` übernehmen |
 | Sondenkern und Satelliten | `command`, `crew` in `data/parts.json`; `checkDesign` in `core/design.js`; `crewed` in `core/vessel.js` | `3d/models.js` | Vollständig, mit einfacher Zeichnung | – |
+| Teile antippen: Karte mit Werten und den passenden Knöpfen (Stufe, Schirm, Solarflügel, Andocken, Parken, Flagge); „Schiff“ öffnet sie ohne Zielen | `core/partinfo.js` (`partInfo`), `app/panels.js` | Trefferprüfung `pick` in `3d/ship.js`, gelber Rahmen in `3d/scene.js` | Alle Knöpfe bleiben in der Leiste | In `render/world.js` das angetippte Teil aus `layout()` bestimmen und `tapParts` setzen |
+| Wenige Anzeigen, Rest hinter „mehr“; Wichtiges (leere Batterie, kein Funk, wenig Düsengas) kommt von selbst | Klasse `more` in `3d.html`, `ui/hud.js` | `css/style.css` | Zeigt alles | `class="compact"` und `more` in `index.html` setzen |
 | Ausfahrbare Solarflügel | `WING`, `toggleWings` in `core/sim.js`; `equipment` in `core/power.js` | `3d/models.js`, `3d/ship.js` | Vollständig, mit einfacher Zeichnung | – |
 
 ## Satelliten und Solarflügel

@@ -26,7 +26,7 @@ const toThree = (target, v) => target.set(v.x, v.y, v.z);
 // Farther away than this, another craft is smaller than a pixel.
 const SEEN = 20000;
 
-export function createScene(canvas, system, catalog) {
+export function createScene(canvas, system, catalog, { onPart, onCraft } = {}) {
   let quality = createQuality(graphics(), window.devicePixelRatio);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality.antialias, logarithmicDepthBuffer: true });
   renderer.setPixelRatio(quality.ratio);
@@ -199,8 +199,31 @@ export function createScene(canvas, system, catalog) {
     }
     else chase.distance = Math.min(2000, Math.max(12, chase.distance * factor));
   }
+  // A tap on a part of the ship, or on another craft, opens its options.
+  const raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
+  function tap(e) {
+    if (view !== 'chase') return;
+    const frame = canvas.getBoundingClientRect();
+    const x = e.clientX - frame.left, y = e.clientY - frame.top;
+    pointer.set((x / frame.width) * 2 - 1, 1 - (y / frame.height) * 2);
+    raycaster.setFromCamera(pointer, camera);
+    const cell = ship.group.visible ? ship.pick(raycaster, camera, x, y, frame.width, frame.height) : null;
+    if (cell) return onPart?.(cell);
+    const others = [station, ...[...parked.values()].map((p) => p.ship.group)].filter((o) => o.visible);
+    let hit = raycaster.intersectObjects(others, true)[0]?.object;
+    const id = [...parked].find(([, p]) => p.ship.group === hit?.parent)?.[0];
+    if (hit === station) onCraft?.('station');
+    else if (id) onCraft?.(id);
+    else onPart?.(null);
+  }
+  // A frame around the part whose options are open.
+  const selection = new THREE.Box3Helper(new THREE.Box3(), 0xffd166);
+  ship.group.add(selection);
+  selection.visible = false;
+  let boxed = null; // the part the frame was fitted to
   attachGestures(canvas, {
     zoom,
+    tap,
     drag(dx, dy) {
       if (view === 'cockpit') return;
       const c = view === 'map' ? map : chase;
@@ -349,6 +372,11 @@ export function createScene(canvas, system, catalog) {
     flown = state.stages;
     stageCount = state.stages.length;
     ship.update({ ...state, q: shown.q });
+    const chosen = extra.selected ?? null;
+    selection.visible = Boolean(chosen);
+    // Wings and lost parts change shape, so the frame is refitted now and then.
+    if (chosen && (chosen !== boxed || state.panels % 1 || now - textsAt > 500)) ship.boxOf(chosen, selection.box).expandByScalar(0.1);
+    boxed = chosen;
     discard.update(elapsed);
     // Ports meet the nose of the ship being flown.
     stationDot.visible = false;

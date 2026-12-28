@@ -20,8 +20,10 @@ startGame({
   modes: MODES,
   saveKey: 'KeyF',
   createBuilder,
-  init(sim, catalog) {
-    scene = createScene(document.querySelector('#world'), sim.system, catalog);
+  // Parts can be tapped, so their options need no permanent buttons.
+  tapParts: true,
+  init(sim, catalog, handlers) {
+    scene = createScene(document.querySelector('#world'), sim.system, catalog, handlers);
     navball = createNavball(document.querySelector('#navball'));
     inclination = document.querySelector('[data-hud="inclination"]');
   },

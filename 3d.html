@@ -8,32 +8,34 @@
 </head>
 <body>
   <canvas id="world" aria-label="Flugansicht"></canvas>
-  <div id="hud" data-crash="Rücktaste: Neustart, O: Autosave laden">
+  <div id="hud" class="compact" data-crash="Rücktaste: Neustart, O: Autosave laden">
     <dl class="panel left">
-      <dt>Himmelskörper</dt><dd data-hud="body"></dd>
+      <dt class="more">Himmelskörper</dt><dd class="more" data-hud="body"></dd>
       <dt>Höhe</dt><dd data-hud="altitude"></dd>
       <dt>Tempo</dt><dd data-hud="speed"></dd>
       <dt>Vertikal</dt><dd data-hud="vertical"></dd>
-      <dt>Seitlich</dt><dd data-hud="sideways"></dd>
+      <dt class="more">Seitlich</dt><dd class="more" data-hud="sideways"></dd>
       <dt>Apoapsis</dt><dd data-hud="apoapsis"></dd>
       <dt>Periapsis</dt><dd data-hud="periapsis"></dd>
-      <dt>Bahnneigung</dt><dd data-hud="inclination"></dd>
+      <dt class="more">Bahnneigung</dt><dd class="more" data-hud="inclination"></dd>
+      <div class="wide"><button type="button" data-expand aria-expanded="false">mehr</button></div>
     </dl>
     <dl class="panel right">
       <dt>Schub</dt><dd data-hud="throttle"></dd>
       <dt>Treibstoff (Stufe)</dt><dd data-hud="fuel"></dd>
-      <dt>Düsengas</dt><dd data-hud="gas"></dd>
+      <dt class="more">Düsengas</dt><dd class="more" data-hud="gas"></dd>
       <dt>Delta-v</dt><dd data-hud="deltav"></dd>
-      <dt class="extra">je Stufe</dt><dd class="extra" data-hud="stages"></dd>
+      <dt class="extra more">je Stufe</dt><dd class="extra more" data-hud="stages"></dd>
       <dt>Zeitraffer</dt><dd data-hud="warp"></dd>
       <dt>Lagehilfe</dt><dd data-hud="assist"></dd>
-      <dt>Batterie</dt><dd data-hud="power"></dd>
-      <dt>Funk</dt><dd data-hud="link"></dd>
+      <dt class="more">Batterie</dt><dd class="more" data-hud="power"></dd>
+      <dt class="more">Funk</dt><dd class="more" data-hud="link"></dd>
     </dl>
     <p class="message" role="status" data-hud="message"></p>
-    <details class="panel help" open>
+    <details class="panel help">
       <summary>Steuerung</summary>
-      <p>↑/↓ Schub · X Schub aus · W/S neigen · A/D gieren · Q/E rollen<br>
+      <p>Teil am Schiff antippen: Werte und Knöpfe dazu<br>
+      ↑/↓ Schub · X Schub aus · W/S neigen · A/D gieren · Q/E rollen<br>
       I/K, J/L, H/N Steuerdüsen · T Lagehilfe · Leertaste Stufe trennen<br>
       B Knoten · P Fallschirm · U Abdocken · G Tanken · 6 Treibstoff geben<br>
       C Ziel wählen · 4 Schiff parken · 5 Ziel steuern · 7 Flagge · 8 Vorspulen · 9 Fotomodus · 0 Solarflügel · Esc Pause<br>

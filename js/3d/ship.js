@@ -5,6 +5,7 @@ import { mount, footprint } from '../core/mount.js';
 import { reducedMotion } from '../app/settings.js';
 import { grouped, placed, legsAround, merge, rod, shipMaterial, stationPieces } from './models.js';
 import { puff } from './explosion.js';
+import { samePart } from '../core/partinfo.js';
 
 const additive = (color, opacity) => new THREE.MeshBasicMaterial({
   color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
@@ -51,11 +52,18 @@ export function createShip(catalog, environment) {
   let height = 0;
   // One entry per part, in ship coordinates, for breaking apart.
   let solid = [], wings = [];
+  // For tapping: up to which vertex of a mesh which part reaches.
+  let spans = [], wingSpans = [];
+  const ends = (entries) => {
+    let end = 0;
+    return entries.map((e) => [(end += e.pieces.reduce((n, p) => n + p.position.length / 3, 0)), e.cell]);
+  };
   let foldable = [], wingsAt = -1; // the placed wings and how far out they are drawn
 
   function buildWings(open) {
     wingsAt = open;
-    wings = foldable.map(({ part, stage }) => ({ pieces: placed(grouped(part, open)), stage }));
+    wings = foldable.map(({ part, stage }) => ({ pieces: placed(grouped(part, open)), stage, cell: part.cell }));
+    wingSpans = ends(wings);
     wingMesh.geometry.dispose();
     wingMesh.geometry = merge(wings);
   }
@@ -69,10 +77,12 @@ export function createShip(catalog, environment) {
     const stageFor = (cell) => stageOf.get(cell) ?? 0;
     const fixed = parts.filter((p) => p.id !== 'legs' && p.id !== 'solarWing');
     solid = [
-      ...fixed.map((p) => ({ pieces: placed(grouped(p)), stage: stageFor(p.cell) })),
-      ...struts.map((s) => ({ pieces: [rod(s.from, s.to, 0.07, 0x6b7385)], stage: stageFor(s.cell) })),
+      ...fixed.map((p) => ({ pieces: placed(grouped(p)), stage: stageFor(p.cell), cell: p.cell })),
+      ...struts.map((s) => ({ pieces: [rod(s.from, s.to, 0.07, 0x6b7385)], stage: stageFor(s.cell), cell: s.cell })),
     ];
-    if (parts.some((p) => p.id === 'legs')) solid.push({ pieces: legsAround(footprint(parts)), stage: 0 });
+    const legs = parts.find((p) => p.id === 'legs');
+    if (legs) solid.push({ pieces: legsAround(footprint(parts)), stage: 0, cell: legs.cell });
+    spans = ends(solid);
     foldable = parts.filter((p) => p.id === 'solarWing').map((part) => ({ part, stage: stageFor(part.cell) }));
     wingsAt = -1;
     wingMesh.visible = foldable.length > 0;
@@ -140,7 +150,38 @@ export function createShip(catalog, environment) {
     }
   }
 
-  return { group, update, get height() { return height; }, get pieces() { return [...solid, ...wings]; } };
+  // The box around one part, in ship coordinates.
+  function boxOf(cell, box = new THREE.Box3()) {
+    box.makeEmpty();
+    const point = new THREE.Vector3();
+    for (const entry of [...solid, ...wings]) {
+      if (!samePart(entry.cell, cell)) continue;
+      for (const { position } of entry.pieces) {
+        for (let i = 0; i < position.length; i += 3) box.expandByPoint(point.fromArray(position, i));
+      }
+    }
+    return box;
+  }
+
+  // The part a ray hits first, or else the one that looks closest to the ray's spot
+  // on screen, within `reach` pixels.
+  function pick(raycaster, camera, x, y, width, height_, reach = 26) {
+    const hit = raycaster.intersectObjects(wingMesh.visible ? [body, wingMesh] : [body], false)[0];
+    if (hit) {
+      const list = hit.object === body ? spans : wingSpans;
+      return list.find(([end]) => hit.face.a < end)?.[1] ?? null;
+    }
+    let best = null, near = reach;
+    const centre = new THREE.Vector3(), box = new THREE.Box3();
+    for (const cell of new Set([...solid, ...wings].map((e) => e.cell))) {
+      boxOf(cell, box).getCenter(centre).applyMatrix4(group.matrixWorld).project(camera);
+      const d = Math.hypot((centre.x + 1) * width / 2 - x, (1 - centre.y) * height_ / 2 - y);
+      if (d < near) { near = d; best = cell; }
+    }
+    return best;
+  }
+
+  return { group, update, pick, boxOf, get height() { return height; }, get pieces() { return [...solid, ...wings]; } };
 }
 
 export function createStation(environment) {

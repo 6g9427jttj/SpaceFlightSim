@@ -75,6 +75,8 @@ Abweichungen vom Plan: Manöver werden mit Tasten statt Ziehgriffen eingestellt.
 
 Die 3D-Version hat dieselben Funktionen, Manöverknoten zusätzlich mit Normal-Anteil. Die Mondbahn ist hier um 6° geneigt.
 
+Ein Teil des Schiffs anklicken oder antippen öffnet seine Karte mit Werten und Knöpfen (Stufe trennen, Fallschirm, Solarflügel, Abdocken und Tanken, Parken, Flagge). Ohne Zielen geht es über „Schiff“ und ‹ ›. Am Bildschirmrand bleiben nur die wichtigsten Anzeigen, der Rest steht hinter „mehr“.
+
 Seit Dezember 2026 wird an der 3D-Version weitergebaut. Zusätzlich zur 2D-Version:
 
 - [x] Explosion mit Trümmern bei hartem Aufprall, auch beim Zusammenstoß mit Station oder Schiff
@@ -86,6 +88,7 @@ Seit Dezember 2026 wird an der 3D-Version weitergebaut. Zusätzlich zur 2D-Versi
 - [x] „Mondkurs“ und „Heimkurs“: legen den Manöverknoten für Hin- und Rückflug an, unterwegs mit Korrektur (auch in 2D)
 - [x] „Kreisen“ im Knotenfeld macht aus der Bahn am Knoten eine Kreisbahn (auch in 2D)
 - [x] Der Hitzeschild hält beim Rückflug vom Mond länger: Anflüge von etwa 30 bis 40 km gelingen
+- [x] Aufgeräumte Oberfläche: Knöpfe am angetippten Teil, wenige Anzeigen
 - [x] Sparsameres Zeichnen
 - [x] Haupttriebwerk, Düsengastank und Raketenspitze (auch in 2D)
 - [x] Entwürfe unter eigenem Namen speichern („Meine Schiffe“, auch in 2D)

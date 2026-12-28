@@ -51,7 +51,10 @@ export async function startGame(view) {
   let sim = fresh();
   load(sim, slot('auto'));
 
-  view.init(sim, catalog);
+  view.init(sim, catalog, {
+    onPart: (cell) => panels.select(cell),
+    onCraft: (id) => { sim.state.selected = id; },
+  });
   const hudRoot = document.querySelector('#hud');
   if (isTouch()) hudRoot.dataset.crash = 'Menü: Neustart oder Autosave';
   const hud = createHud(hudRoot);
@@ -60,6 +63,7 @@ export async function startGame(view) {
   let skip = null; // where fast-forward is heading: { t, label }
   const panels = createPanels({
     sim: () => sim, missions, done: () => done, records: () => records, threeD: view.threeD, basis: view.basis,
+    tapParts: view.tapParts,
     skip: () => skip,
     warn: () => { if (!document.querySelector('dialog[open]')) sound.alarm(); },
   });
@@ -121,7 +125,7 @@ export async function startGame(view) {
   // The list of keys stays closed once the player has closed it.
   const help = document.querySelector('.help');
   if (help) {
-    help.open = read('spaceflightsim.help', true);
+    help.open = read('spaceflightsim.help', !view.tapParts);
     help.addEventListener('toggle', () => write('spaceflightsim.help', help.open));
   }
   const back = Object.assign(document.createElement('button'), { type: 'button', className: 'photo-exit', textContent: 'Anzeigen' });
@@ -388,7 +392,7 @@ export async function startGame(view) {
     if (path[0]?.orbit.body === s.body && shown.body === s.body) path[0].state = { r: shown.r, v: s.v };
     // Behind the 3D builder there is no need to draw the flight.
     if (!builder.isOpen && !(paused && drawnPaused)) {
-      view.draw(sim, shown, path, { preview, others: others(shown), flags: records.flags });
+      view.draw(sim, shown, path, { preview, others: others(shown), flags: records.flags, selected: panels.selected });
       drawnPaused = paused;
     }
     // Text read-outs 15 times a second are plenty.
@@ -399,6 +403,12 @@ export async function startGame(view) {
     requestAnimationFrame(frame);
   }
 
+  if (view.tapParts && !read('spaceflightsim.tapHint', false)) {
+    sim.state.message = 'Tipp: Ein Teil deines Schiffs antippen zeigt seine Werte und Knöpfe';
+    const shownHint = sim.state.message;
+    setTimeout(() => { if (sim.state.message === shownHint) sim.state.message = ''; }, 9000);
+    write('spaceflightsim.tapHint', true);
+  }
   requestAnimationFrame(frame);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }

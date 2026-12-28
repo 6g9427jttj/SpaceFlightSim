@@ -18,8 +18,36 @@ export function distance(m) {
   return `${Math.round(m / 1000).toLocaleString('de-DE')} km`;
 }
 
+const SHOW = 'spaceflightsim.readouts';
+
 export function createHud(root) {
   const field = (name) => root.querySelector(`[data-hud="${name}"]`);
+  // In the compact layout the less important values wait behind "mehr".
+  const toggle = root.querySelector('[data-expand]');
+  if (toggle) {
+    const apply = (all) => {
+      root.classList.toggle('all', all);
+      toggle.textContent = all ? 'weniger' : 'mehr';
+      toggle.setAttribute('aria-expanded', String(all));
+    };
+    let all = false;
+    try { all = localStorage.getItem(SHOW) === 'all'; } catch { /* default */ }
+    apply(all);
+    toggle.addEventListener('click', () => {
+      apply(!root.classList.contains('all'));
+      try { localStorage.setItem(SHOW, root.classList.contains('all') ? 'all' : 'few'); } catch { /* session only */ }
+      toggle.blur();
+    });
+  }
+  // A hidden value comes forward while it matters.
+  const raised = new Map();
+  const matters = (name, on) => {
+    if (raised.get(name) === on) return;
+    raised.set(name, on);
+    const value = field(name);
+    value.classList.toggle('show', on);
+    value.previousElementSibling.classList.toggle('show', on);
+  };
   const cache = new Map();
   const set = (name, text) => {
     if (cache.get(name) === text) return;
@@ -52,6 +80,11 @@ export function createHud(root) {
     set('power', `${Math.round((100 * s.charge) / size)} % ${inSunlight(sim) ? '☀' : 'Schatten'}`);
     const via = link(sim);
     set('link', via ? (via.length ? `über ${via.at(-1)}` : 'Bodenstation') : 'keine Verbindung');
+    matters('body', s.body !== 'home');
+    matters('sideways', !landed && altitude(body, s.r) < 2000);
+    matters('gas', s.fine || s.gas < 30);
+    matters('power', s.charge < 0.3 * size);
+    matters('link', !via);
     set('message', s.status === 'crashed' ? `${s.message}. ${root.dataset.crash ?? 'R: Neustart, L: Autosave laden'}` : s.message);
   };
 }
