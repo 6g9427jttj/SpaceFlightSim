@@ -41,7 +41,7 @@ export function partInfo(sim, { id, stage }) {
   if (part.command) {
     facts.push(part.crew ? 'Besatzung an Bord' : 'Steuert ohne Besatzung', charge(), radio(), `Düsengas ${number(s.gas)} m/s`);
     actions.push('Digit4', 'Digit7');
-    if (s.status === 'docked') actions.push('KeyU', 'KeyG', 'Digit6');
+    if (s.status === 'docked') actions.push('KeyU', 'KeyG', 'Digit6', 'Join');
   }
   if (part.fuel) facts.push(fuel(), dv(), stageText());
   if (part.thrust) {
@@ -65,8 +65,10 @@ export function partInfo(sim, { id, stage }) {
   if (id === 'shield') facts.push(`Zustand ${percent(s.ablator)}`, 'Wirkt nur mit dem Heck voran und ohne Unterstufen');
   if (id === 'port') {
     facts.push(s.status === 'docked' ? 'Angedockt' : 'Mit der Spitze voran langsam ans Ziel fliegen');
-    actions.push('KeyU', 'KeyG', 'Digit6');
+    actions.push('KeyU', 'KeyG', 'Digit6', 'Join');
   }
+  if (part.berths) facts.push(`${part.berths} seitliche Anlegeplätze, wenn er Teil einer Station ist`);
+  if (id === 'habitat') facts.push('Wohnraum für eine Stationsbesatzung');
   if (id === 'legs') facts.push(`Landen bis ${LIMITS.vertical} m/s senkrecht und ${LIMITS.sideways} m/s seitlich`);
   if (part.streamlined) facts.push('Verringert den Luftwiderstand');
   facts.push(`Leergewicht ${number(part.dry)} kg`);

@@ -4,7 +4,7 @@ import { vec, add, sub, scale, len, unit, cross3, dot } from '../core/vec.js';
 import { rotate, fromAxis, turnTowards } from '../core/quat.js';
 import { bodyState } from '../core/bodies.js';
 import { frame3 } from '../core/orbit3.js';
-import { dockingGuide } from '../core/station.js';
+import { dockingGuide, STATION } from '../core/station.js';
 import { landing } from '../core/landing.js';
 import { LIMITS } from '../core/sim.js';
 import { box, rod, merge, partMaterial, environmentFor } from './models.js';
@@ -14,6 +14,7 @@ import { distance } from '../ui/hud.js';
 import { clock } from '../app/panels.js';
 import { createPlanet } from './planet.js';
 import { createShip, createStation } from './ship.js';
+import { modulesOf } from '../core/modules.js';
 import { createExplosion, createDiscard } from './explosion.js';
 import { createLaunchSite, createSun, createHalo, createSmoke } from './scenery.js';
 import { attachGestures } from '../input/gestures.js';
@@ -42,7 +43,7 @@ export function createScene(canvas, system, catalog, { onPart, onCraft } = {}) {
   const moon = createPlanet(system.moon.radius, true, sunDirection);
   const environment = environmentFor(renderer, sunDirection);
   const ship = createShip(catalog, environment);
-  const station = createStation(environment);
+  const station = createStation(catalog, environment);
   const explosion = createExplosion(environment);
   const discard = createDiscard(environment);
   const site = createLaunchSite();
@@ -50,7 +51,7 @@ export function createScene(canvas, system, catalog, { onPart, onCraft } = {}) {
   const halo = createHalo(system.home.radius, system.home.atmosphere.top * 0.6, sunDirection);
   const smoke = createSmoke();
   ship.group.add(discard.group);
-  scene.add(home.mesh, moon.mesh, ship.group, station, explosion.group, site, sunSprite, halo.mesh, smoke.group);
+  scene.add(home.mesh, moon.mesh, ship.group, station.group, explosion.group, site, sunSprite, halo.mesh, smoke.group);
   let flown = null, stageCount = 0; // to notice a separation
   const nozzle = new THREE.Vector3(), back = new THREE.Vector3();
   let exploded = null; // the impact being shown
@@ -160,6 +161,34 @@ export function createScene(canvas, system, catalog, { onPart, onCraft } = {}) {
   let textsAt = 0;
   const stationDot = dotMarker(0x8fd3ff, 8);
   const parked = new Map(); // craft id -> { ship, dot }
+  const built = new Map(); // station id -> { station, dot }, of the player's own
+  station.dot = stationDot;
+
+  function ownStation(id) {
+    if (!built.has(id)) {
+      const made = createStation(catalog, environment);
+      made.dot = dotMarker(0x8fd3ff, 8);
+      scene.add(made.group);
+      built.set(id, made);
+    }
+    return built.get(id);
+  }
+
+  // Stations are only rebuilt when a module has joined them.
+  function assemble(made, state, o) {
+    const count = o.modules?.length ?? 0;
+    if (made.done && made.list === o.modules && made.count === count && made.open === o.panels) return;
+    Object.assign(made, { list: o.modules, count, open: o.panels, done: true });
+    made.build(modulesOf(state, o.id), { builtin: o.id === STATION, open: o.panels });
+  }
+  // Stations keep their port to the rear, their wide side level, and turn once per orbit.
+  const basis = new THREE.Matrix4(), axisX = new THREE.Vector3(), axisY = new THREE.Vector3(), axisZ = new THREE.Vector3();
+  function alongOrbit(quaternion, r, pro) {
+    toThree(axisY, scale(pro, -1));
+    toThree(axisX, unit(cross3(r, pro)));
+    axisZ.crossVectors(axisX, axisY);
+    quaternion.setFromRotationMatrix(basis.makeBasis(axisX, axisY, axisZ));
+  }
 
   function parkedCraft(id) {
     if (!parked.has(id)) {
@@ -209,10 +238,12 @@ export function createScene(canvas, system, catalog, { onPart, onCraft } = {}) {
     raycaster.setFromCamera(pointer, camera);
     const cell = ship.group.visible ? ship.pick(raycaster, camera, x, y, frame.width, frame.height) : null;
     if (cell) return onPart?.(cell);
-    const others = [station, ...[...parked.values()].map((p) => p.ship.group)].filter((o) => o.visible);
+    const others = [station.group, ...[...built.values()].map((s) => s.group), ...[...parked.values()].map((p) => p.ship.group)]
+      .filter((o) => o.visible);
     let hit = raycaster.intersectObjects(others, true)[0]?.object;
-    const id = [...parked].find(([, p]) => p.ship.group === hit?.parent)?.[0];
-    if (hit === station) onCraft?.('station');
+    const id = [...parked].find(([, p]) => p.ship.group === hit?.parent)?.[0] ??
+      [...built].find(([, s]) => s.group === hit)?.[0];
+    if (hit === station.group) onCraft?.(STATION);
     else if (id) onCraft?.(id);
     else onPart?.(null);
   }
@@ -380,11 +411,17 @@ export function createScene(canvas, system, catalog, { onPart, onCraft } = {}) {
     discard.update(elapsed);
     // Ports meet the nose of the ship being flown.
     stationDot.visible = false;
-    station.visible = false;
+    station.group.visible = false;
     for (const [id, p] of parked) {
-      if (extra.others.some((o) => o.id === id)) continue;
+      if (extra.others.some((o) => o.id === id && !o.modules)) continue;
       scene.remove(p.ship.group, p.dot);
       parked.delete(id);
+    }
+    for (const [id, made] of built) {
+      if (extra.others.some((o) => o.id === id && o.modules)) continue;
+      scene.remove(made.group, made.dot);
+      made.group.geometry.dispose();
+      built.delete(id);
     }
     let aimed = null, approach = null;
     const named = []; // [marker, key, text()] for the map
@@ -400,11 +437,15 @@ export function createScene(canvas, system, catalog, { onPart, onCraft } = {}) {
       const color = o.selected ? 0xffd166 : 0x8fd3ff;
       if (o.selected && !o.landed) aimed = o;
       if (guide && guide.id === o.id && guide.distance < 500) approach = { port: add(centre, port), axis: pro };
-      let marker = stationDot;
-      if (!o.stages) {
-        toThree(station.position, relative(add(centre, port)));
-        station.quaternion.setFromUnitVectors(from, toThree(aim, pro));
-        station.visible = view !== 'map' && len(sub(add(centre, port), eye)) < SEEN;
+      let marker;
+      if (o.id === STATION || o.modules) {
+        const made = o.id === STATION ? station : ownStation(o.id);
+        marker = made.dot;
+        assemble(made, state, o);
+        // The port meets the ship's nose; everything else lies ahead of it.
+        toThree(made.group.position, relative(add(centre, add(port, scale(pro, made.height)))));
+        alongOrbit(made.group.quaternion, o.r, pro);
+        made.group.visible = view !== 'map' && len(sub(add(centre, port), eye)) < SEEN;
       } else {
         const craft = parkedCraft(o.id);
         marker = craft.dot;

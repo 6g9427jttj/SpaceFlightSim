@@ -60,7 +60,7 @@ export function park(sim) {
 
 // What a new flight takes over from the old one.
 export const world = (s) => structuredClone({
-  time: s.time, fleet: s.fleet, craftCount: s.craftCount, stationFuel: s.stationFuel,
+  time: s.time, fleet: s.fleet, craftCount: s.craftCount, stationFuel: s.stationFuel, attached: s.attached,
 });
 
 function swap(a, b, keys) {
@@ -72,6 +72,11 @@ export function switchTo(sim, id) {
   const s = sim.state;
   const craft = findCraft(s, id);
   if (!craft) return false;
+  // Flying a station would tear it apart at the next stage separation.
+  if (craft.modules) {
+    s.message = 'Eine Station lässt sich nicht fliegen';
+    return false;
+  }
   // Docked to it: only the seat changes.
   if (s.status === 'docked' && s.dockedTo === id) {
     if (!s.name) s.name = newName(sim.parts, s, ++s.craftCount);
@@ -125,19 +130,25 @@ export function undockShip(sim) {
 }
 
 // Moves fuel between the docked pair: to the ship, or (give) to the other craft.
+// A station shares the tanks of all its modules.
 export function transferFuel(sim, amount = 500, give = false) {
   const s = sim.state;
   if (s.status !== 'docked') return 0;
   const craft = target(sim.system, s)?.craft;
   if (give && !craft) return 0;
   const own = s.stages[0];
-  const other = craft?.stages[0];
-  const [from, to] = give ? [own, other] : [other, own];
-  const have = from ? from.fuel : s.stationFuel;
-  const moved = Math.max(0, Math.min(amount, have, to.capacity - to.fuel));
-  to.fuel += moved;
-  if (from) from.fuel -= moved;
-  else s.stationFuel -= moved;
+  const tanks = craft ? (craft.modules ? craft.stages : [craft.stages[0]]) : [];
+  const stored = craft ? tanks.reduce((n, t) => n + t.fuel, 0) : s.stationFuel;
+  const room = tanks.reduce((n, t) => n + t.capacity - t.fuel, 0);
+  const moved = Math.max(0, Math.min(amount, ...(give ? [own.fuel, room] : [stored, own.capacity - own.fuel])));
+  own.fuel += give ? -moved : moved;
+  if (!craft) s.stationFuel -= moved;
+  let left = moved;
+  for (const tank of tanks) {
+    const share = Math.min(left, give ? tank.capacity - tank.fuel : tank.fuel);
+    tank.fuel += give ? share : -share;
+    left -= share;
+  }
   s.message = moved ? `${Math.round(moved)} kg Treibstoff übertragen` : 'Nichts zu übertragen';
   return moved;
 }

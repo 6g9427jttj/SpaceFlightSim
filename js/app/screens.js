@@ -4,6 +4,7 @@ import { craftState, targetIds } from '../core/station.js';
 import { equipment } from '../core/power.js';
 import { crewed } from '../core/vessel.js';
 import { frame3 } from '../core/orbit3.js';
+import { moduleCount } from '../core/modules.js';
 import { len } from '../core/vec.js';
 import { distance } from '../ui/hud.js';
 
@@ -75,12 +76,15 @@ function describe(sim, craft) {
       `jetzt ${distance(len(at.r) - body.radius)}`;
   }
   const folded = !craft.deploy && equipment(sim.parts, craft.stages, 1).solar > gear.solar;
+  const joined = moduleCount(sim.state, craft.id);
   const kit = [
+    ...(craft.modules ? [`Station mit ${joined} ${joined === 1 ? 'Modul' : 'Modulen'}`] : []),
     ...(crewed(sim.parts, craft.stages) ? [] : ['unbemannt']),
     craft.stages.some((s) => s.parts.includes('port')) ? 'Kopplungsstutzen' : 'kein Kopplungsstutzen',
     `Funk ${distance(gear.range)}`, gear.solar ? 'Solar' : 'ohne Solar', ...(folded ? ['Flügel eingeklappt'] : []),
   ];
-  return [where, `Treibstoff ${Math.round(craft.stages[0].fuel)} kg · ${kit.join(' · ')}`];
+  const fuel = (craft.modules ? craft.stages : craft.stages.slice(0, 1)).reduce((n, s) => n + s.fuel, 0);
+  return [where, `Treibstoff ${Math.round(fuel)} kg · ${kit.join(' · ')}`];
 }
 
 export function createFleet({ sim, aim, steer, remove }) {
@@ -100,7 +104,7 @@ export function createFleet({ sim, aim, steer, remove }) {
           element('div', { className: 'row' },
             button('Als Ziel', () => { dialog.close(); aim(craft.id); },
               { disabled: !near.includes(craft.id) || s.status === 'docked' }),
-            button('Steuern', () => { dialog.close(); steer(craft.id); }),
+            ...(craft.modules ? [] : [button('Steuern', () => { dialog.close(); steer(craft.id); })]),
             button(doomed === craft.id ? 'Wirklich entfernen?' : 'Entfernen', () => {
               if (doomed !== craft.id) doomed = craft.id;
               else remove(craft.id);

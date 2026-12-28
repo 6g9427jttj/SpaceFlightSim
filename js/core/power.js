@@ -1,7 +1,7 @@
 // Electricity and radio links.
 import { vec, add, sub, scale, len, dot, unit, polar } from './vec.js';
 import { bodyState } from './bodies.js';
-import { craftState } from './station.js';
+import { craftState, stationState } from './station.js';
 
 export const SUN = unit(vec(0.5, 0.866));
 export const USE = { idle: 0.02, turn: 1, rcs: 0.5 }; // per second, per radian, per second
@@ -49,6 +49,11 @@ export function updatePower(sim, dt, spent = 0) {
     const other = s.fleet.find((c) => c.id === s.dockedTo);
     if (!other) charge += DOCK_FLOW * dt; // the station supplies plenty
     else {
+      // A station of your own keeps charging from all its solar cells.
+      if (other.modules && inSunlight(sim)) {
+        const own = equipment(sim.parts, other.stages, other.deploy ? 1 : 0);
+        other.charge = Math.min(own.battery, other.charge + own.solar * dt);
+      }
       // The two batteries even out.
       const size = equipment(sim.parts, other.stages).battery;
       const level = (charge + other.charge) / (gear.battery + size);
@@ -86,6 +91,9 @@ export function link(sim) {
     // A parked craft with solar cells keeps its radio running.
     on: equipment(parts, craft.stages, craft.deploy ? 1 : 0).solar > 0 || craft.charge > 0,
   })).filter((r) => r.on && r.range);
+  // Aerials brought to the built-in station make it a relay as well.
+  const added = equipment(parts, (s.attached?.modules ?? []).flatMap((m) => m.stages)).range;
+  if (added && system.station) relays.push({ name: 'Station', p: stationState(system, s.time).r, range: added });
   const queue = [{ p: add(c[s.body], s.r), range: equipment(parts, s.stages).range, via: [] }];
   const used = new Set();
   for (const node of queue) {

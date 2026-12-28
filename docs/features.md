@@ -26,6 +26,7 @@ Diese Datei beschreibt, was das Spiel kann, wo die Regeln stehen und was noch fe
 | Sondenkern und Satelliten | `command`, `crew` in `data/parts.json`; `checkDesign` in `core/design.js`; `crewed` in `core/vessel.js` | `3d/models.js` | Vollständig, mit einfacher Zeichnung | – |
 | Teile antippen: Karte mit Werten und den passenden Knöpfen (Stufe, Schirm, Solarflügel, Andocken, Parken, Flagge); „Schiff“ öffnet sie ohne Zielen | `core/partinfo.js` (`partInfo`), `app/panels.js` | Trefferprüfung `pick` in `3d/ship.js`, gelber Rahmen in `3d/scene.js` | Alle Knöpfe bleiben in der Leiste | In `render/world.js` das angetippte Teil aus `layout()` bestimmen und `tapParts` setzen |
 | Wenige Anzeigen, Rest hinter „mehr“; Wichtiges (leere Batterie, kein Funk, wenig Düsengas) kommt von selbst | Klasse `more` in `3d.html`, `ui/hud.js` | `css/style.css` | Zeigt alles | `class="compact"` und `more` in `index.html` setzen |
+| Stationsbau: angedockte Schiffe fest verbinden | `core/modules.js` (`join`, `fit`, `survey`), `data/parts.json` (`berths`) | `createStation` in `3d/ship.js`, `3d/scene.js`; Teile in `3d/models.js` | Fehlt (Knopf nur in 3D) | Knopf „Join“ auch ohne `tapParts` zeigen und in `render/world.js` die Module aus `modulesOf()` zeichnen |
 | Ausfahrbare Solarflügel | `WING`, `toggleWings` in `core/sim.js`; `equipment` in `core/power.js` | `3d/models.js`, `3d/ship.js` | Vollständig, mit einfacher Zeichnung | – |
 
 ## Satelliten und Solarflügel
@@ -36,6 +37,15 @@ Diese Datei beschreibt, was das Spiel kann, wo die Regeln stehen und was noch fe
 - Ab 1.500 Pa Staudruck warnt die Anzeige. Über 3.000 Pa lassen sie sich nicht ausfahren, und ausgefahrene reißen ab. Ausgefahren verglühen sie beim Wiedereintritt wie andere Außenteile.
 - Geparkte Schiffe behalten die Stellung. Mit offenen Flügeln bleiben sie als Relais aktiv, auch wenn der Akku leer ist.
 - Die Vorlage „Satellit“ im Baukasten bringt eine Sonde mit Parabolantenne, Antenne, Batterie, Solarzellen und zwei Flügeln.
+
+## Stationsbau (3D)
+
+- **Fest verbinden:** an die Station in 150 km oder an ein eigenes geparktes Schiff andocken, dann an der Karte des Kopplungsstutzens „Fest verbinden“ (zweimal drücken, es gibt kein Zurück). Das Schiff wird ein Modul, und der nächste Start beginnt am Platz.
+- Der Arm der Station setzt das Modul mit der Spitze an einen freien Anlegeplatz, so bleibt der Port vorne frei. Plätze: vier seitliche an der festen Station, das hintere Ende jedes Moduls und vier je Verbindungsknoten. Plätze mit Raum für ausgefahrene Flügel werden bevorzugt. Höchstens 12 Module je Station.
+- Ein geparktes Schiff wird mit dem ersten Modul zur Station. Sie lässt sich nicht mehr steuern, nur ansteuern, und zählt wie ein Schiff zur Flotte.
+- **Gemeinsame Vorräte:** Akkus, Solarzellen und Antennen aller Module zählen zusammen; die eigene Station lädt aus der Sonne nach, solange ein Schiff angedockt ist. „Tanken“ und „Geben“ nutzen alle Tanks, Düsengas fließt aus den Tanks der Module. An der festen Station fließt der Treibstoff eines Moduls in den Stationstank.
+- **Neue Teile:** Verbindungsknoten (250 kg, vier Anlegeplätze) und Wohnmodul (900 kg, Akku 300, etwas Solar).
+- Die Mission „Großbaustelle“ verlangt zwei Module an einer Station.
 
 ## Hitze
 

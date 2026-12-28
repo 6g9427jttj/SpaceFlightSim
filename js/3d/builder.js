@@ -12,7 +12,7 @@ const EMPTY_ROW = 1.6;
 const number = (n) => Math.round(n).toLocaleString('de-DE');
 const STAGE_COLOURS = ['#6bff9e', '#ffd166', '#6fe3ff', '#e08bff'];
 // The shelf's drawers: [the `group` of the parts, label].
-const DRAWERS = [['', 'Alle'], ['drive', 'Antrieb'], ['control', 'Steuerung'], ['power', 'Strom & Funk'], ['gear', 'Ausrüstung']];
+const DRAWERS = [['', 'Alle'], ['drive', 'Antrieb'], ['control', 'Steuerung'], ['power', 'Strom & Funk'], ['station', 'Station'], ['gear', 'Ausrüstung']];
 
 export function createBuilder(catalog, { design, launch, library }) {
   const canvas = element('canvas', { className: 'stage3d' });
@@ -512,6 +512,7 @@ export function createBuilder(catalog, { design, launch, library }) {
       p.gas && `+${p.gas} m/s Düsengas`, p.streamlined && 'weniger Luftwiderstand', p.solar && `+${p.solar} Strom/s`,
       p.wing && `ausgefahren +${p.wing} Strom/s (Taste 0)`, p.battery && `Akku ${p.battery}`,
       p.range && `Funk ${number(p.range / 1000)} km`, p.command && !p.crew && 'steuert ohne Besatzung',
+      p.berths && `in einer Station ${p.berths} weitere Anlegeplätze`,
       isRadial(catalog, id) && id !== 'legs' && 'wird am Rumpf befestigt',
     ].filter(Boolean).join(' · ');
   }

@@ -65,6 +65,7 @@ export function createSim(bodies, catalog, attitude = planar) {
     deploy: false, // solar wings wanted open
     panels: 0, // how far they are out, 0 to 1
     fleet: [], // craft left behind: { id, name, body, t, r, v, status, stages }
+    attached: null, // ships joined to the built-in station: { modules }
     craftCount: 0,
     name: null,
     craftId: null,
@@ -464,13 +465,27 @@ export function tick(sim, input = {}) {
   if (s.status !== 'crashed') updatePower(sim, s.time - start, spent);
 }
 
+// Thruster gas while docked: the built-in station has plenty, your own what its ships brought.
+function refill(sim) {
+  const s = sim.state;
+  const room = () => gasCapacity(sim.parts, s.stages) - s.gas;
+  if ((s.dockedTo ?? STATION) === STATION) s.gas += room();
+  else {
+    const craft = s.fleet.find((c) => c.id === s.dockedTo);
+    if (!craft?.modules) return;
+    const moved = Math.max(0, Math.min(room(), craft.gas ?? 0));
+    s.gas += moved;
+    craft.gas -= moved;
+  }
+}
+
 function advance(sim) {
   const s = sim.state;
 
   if (s.status === 'docked') {
     s.time += STEP * effectiveWarp(s);
     Object.assign(s, targetState(sim.system, s, s.dockedTo ?? STATION));
-    if ((s.dockedTo ?? STATION) === STATION) s.gas = gasCapacity(sim.parts, s.stages);
+    refill(sim);
     return;
   }
 
@@ -528,6 +543,12 @@ export function serialize(sim) {
 const goodStages = (sim, stages) => Array.isArray(stages) && stages.length > 0 &&
   stages.every((s) => Array.isArray(s.parts) && s.parts.every((id) => Object.hasOwn(sim.parts, id)));
 
+const triple = (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
+const goodModules = (list, good) => Array.isArray(list) && list.every((m) => triple(m?.at) && triple(m.dir) && good(m));
+// A station's stages are shared out among its modules.
+const goodStation = (craft) => craft.modules === undefined || (goodModules(craft.modules, (m) => m.count > 0) &&
+  craft.modules.reduce((n, m) => n + m.count, 0) === craft.stages.length);
+
 export function restore(sim, text) {
   const data = JSON.parse(text);
   const ok = data?.version === SAVE_VERSION && Number.isFinite(data.time) &&
@@ -535,7 +556,8 @@ export function restore(sim, text) {
     Number.isFinite(data.r?.x) && Number.isFinite(data.v?.x) && Number.isFinite(data.angle) &&
     sim.system[data.body] && (!sim.state.q || Number.isFinite(data.q?.w)) && goodStages(sim, data.stages) &&
     (data.fleet === undefined || (Array.isArray(data.fleet) && data.fleet.every((c) => sim.system[c?.body] &&
-      Number.isFinite(c.r?.x) && Number.isFinite(c.v?.x) && goodStages(sim, c.stages))));
+      Number.isFinite(c.r?.x) && Number.isFinite(c.v?.x) && goodStages(sim, c.stages) && goodStation(c)))) &&
+    (data.attached == null || goodModules(data.attached.modules, (m) => goodStages(sim, m.stages)));
   if (!ok) throw new Error('Spielstand ist ungültig');
-  Object.assign(sim.state, data);
+  Object.assign(sim.state, { attached: null }, data);
 }

@@ -6,6 +6,7 @@ import { target, targetIds, closestApproach, dockingGuide, hasPart, DOCK } from 
 import { landing } from '../core/landing.js';
 import { flagProblem } from '../core/records.js';
 import { parkProblem } from '../core/fleet.js';
+import { moduleCount } from '../core/modules.js';
 import { link, powered } from '../core/power.js';
 import { heatLimit, shieldCover, thrusting, hasWings, airPressure, CHUTE, LIMITS, WING } from '../core/sim.js';
 import { period } from '../core/orbit.js';
@@ -33,7 +34,7 @@ const setText = (node, text) => { if (node.textContent !== text) node.textConten
 
 export const isNarrow = () => window.matchMedia('(pointer: coarse), (max-width: 700px)').matches;
 
-export function createPanels({ sim, missions, done, records, threeD, basis, skip, warn, tapParts = false }) {
+export function createPanels({ sim, missions, done, records, threeD, basis, skip, warn, joining = () => false, tapParts = false }) {
   const actions = html(`<nav class="actions">
     <button type="button" data-key="KeyB">Knoten</button>
     <button type="button" data-key="Transfer">Mondkurs</button>
@@ -41,6 +42,7 @@ export function createPanels({ sim, missions, done, records, threeD, basis, skip
     <button type="button" data-key="KeyU">Abdocken</button>
     <button type="button" data-key="KeyG">Tanken</button>
     <button type="button" data-key="Digit6">Geben</button>
+    <button type="button" data-key="Join">Fest verbinden</button>
     <button type="button" data-key="KeyC">Ziel</button>
     <button type="button" data-key="Digit5">Steuern</button>
     <button type="button" data-key="Digit4">Parken</button>
@@ -65,7 +67,7 @@ export function createPanels({ sim, missions, done, records, threeD, basis, skip
   const station = html(`<section class="panel station" hidden><p></p><nav></nav></section>`);
   let chosen = null; // the part whose card is open
   if (tapParts) {
-    card.querySelector('nav').append(...['Space', 'KeyP', 'Digit0', 'KeyU', 'KeyG', 'Digit6', 'Digit4', 'Digit7'].map((code) => buttons[code]));
+    card.querySelector('nav').append(...['Space', 'KeyP', 'Digit0', 'KeyU', 'KeyG', 'Digit6', 'Join', 'Digit4', 'Digit7'].map((code) => buttons[code]));
     station.querySelector('nav').append(buttons.KeyC, buttons.Digit5);
     actions.append(shipButton, hurry);
     document.body.append(card);
@@ -207,8 +209,10 @@ export function createPanels({ sim, missions, done, records, threeD, basis, skip
     const near = target(system, s);
     show('Digit6', s.status === 'docked' && Boolean(near?.craft));
     show('KeyC', s.status !== 'docked' && targetIds(system, s).length > 1);
-    // A parked craft around another body can still be taken over.
-    show('Digit5', Boolean(near?.craft));
+    // A parked craft around another body can still be taken over, a station cannot.
+    show('Digit5', Boolean(near?.craft) && !near.craft.modules);
+    show('Join', tapParts && s.status === 'docked');
+    setText(buttons.Join, joining() ? 'Wirklich verbinden?' : 'Fest verbinden');
     show('Digit4', !parkProblem(system, s));
     show('Digit7', threeD && !flagProblem(records(), sim()));
     show('Digit0', s.status !== 'crashed' && hasWings(sim()));
@@ -266,7 +270,8 @@ export function createPanels({ sim, missions, done, records, threeD, basis, skip
       // Distance to the target and own speed along each of them: what docking is steered by.
       const metres = (v) => v.toFixed(Math.abs(v) < 100 ? 1 : 0);
       const along = axes.map(([label, axis]) => [label, metres(dot(near.offset, axis)), dot(near.velocity, axis).toFixed(2)]);
-      const lines = [`${near.name}: ${distance(near.distance)} · ${near.speed.toFixed(2)} m/s`];
+      const joined = moduleCount(s, near.id);
+      const lines = [`${near.name}${joined ? ` (${joined} ${joined === 1 ? 'Modul' : 'Module'})` : ''}: ${distance(near.distance)} · ${near.speed.toFixed(2)} m/s`];
       // Small screens get the three directions side by side, to leave the ship in view.
       if (isNarrow()) {
         lines.push(`${along.map(([label, m]) => `${label} ${m}`).join(' · ')} m`, `${along.map(([, , v]) => v).join(' · ')} m/s`);
@@ -315,8 +320,10 @@ export function createPanels({ sim, missions, done, records, threeD, basis, skip
     if (!powered(s)) notes.push('Batterie leer: keine Steuerung');
     if (s.node && !link(sim())) notes.push('Keine Funkverbindung');
     if (s.status === 'docked') {
+      // A station shares all its tanks, another ship only the one that is burning next.
+      const tanks = near.craft?.modules ? near.craft.stages : near.craft?.stages.slice(0, 1);
       notes.push(near.craft
-        ? `Angedockt an ${near.name} · Tank dort ${Math.round(near.craft.stages[0].fuel)} kg`
+        ? `Angedockt an ${near.name} · Tank dort ${Math.round(tanks.reduce((n, t) => n + t.fuel, 0))} kg`
         : `Angedockt · Stationstank ${Math.round(s.stationFuel)} kg`);
     }
     extra.hidden = !notes.length;

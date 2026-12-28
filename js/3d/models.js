@@ -334,6 +334,30 @@ const MODELS = {
     ...around(6, (a) => [box(0.1, 0.1, 0.16, DARK, polar(a, 0.64, h * 0.46), [0, a, 0])], Math.PI / 6),
     ...[-1, 1].map((d) => ball(0.045, d > 0 ? GREEN : SIGNAL, [d * 0.68, h * 0.46, 0.2], 8)),
   ],
+  // A drum with a hatch on each of four sides, for more modules to hold on to.
+  hub: ({ h }) => [
+    ...revolve([[0, 0], [0.95, 0, DARK], [1.3, 0.22, GREY], [1.3, h - 0.22, WHITE], [0.95, h, GREY], [0, h, DARK]], 48),
+    ring(1.31, 0.04, GOLD, 0.26), ring(1.31, 0.04, GOLD, h - 0.26),
+    ...around(4, (a) => {
+      const out = [Math.sin(a), 0, Math.cos(a)];
+      const disc = (r, lift, deep, hex) => piece(new THREE.CylinderGeometry(r, r, deep, 24), hex,
+        { at: polar(a, 1.3 + lift, h / 2), quat: toward(UP, out) });
+      return [disc(0.55, 0.02, 0.1, METAL), disc(0.44, 0.08, 0.04, DARK), disc(0.16, 0.11, 0.03, 0x8fd3ff),
+        piece(new THREE.TorusGeometry(0.5, 0.045, 5, 20), CHROME, { at: polar(a, 1.38, h / 2), turn: [0, a, 0] })];
+    }),
+  ],
+  // A white pressure hull with a ring of windows.
+  habitat: ({ h }) => [
+    ...revolve([[0, 0], [1.1, 0, DARK], [1.45, 0.24, GREY], [1.45, h - 0.24, WHITE], [1.1, h, GREY], [0, h, DARK]], 48),
+    ring(1.46, 0.035, GOLD, 0.45), ring(1.46, 0.03, METAL, h - 0.45),
+    ...around(8, (a) => [
+      piece(new THREE.TorusGeometry(0.2, 0.04, 5, 16), CHROME, { at: polar(a, 1.455, h * 0.6), turn: [0, a, 0] }),
+      piece(new THREE.CircleGeometry(0.19, 20), GLASS, { at: polar(a, 1.462, h * 0.6), turn: [0, a, 0] }),
+      box(0.42, 0.3, 0.04, FOIL_DIM, polar(a + Math.PI / 8, 1.44, h * 0.33), [0, a + Math.PI / 8, 0]),
+    ]),
+    ...around(4, (a) => [rod(polar(a, 1.54, 0.5), polar(a, 1.54, h - 0.5), 0.028, CHROME),
+      rod(polar(a, 1.43, 0.55), polar(a, 1.55, 0.55), 0.02, CHROME), rod(polar(a, 1.43, h - 0.55), polar(a, 1.55, h - 0.55), 0.02, CHROME)], Math.PI / 4),
+  ],
   chute: ({ h }) => [
     ...revolve([[0, 0], [0.62, 0, DARK], [0.62, 0.1, METAL], [0.55, 0.13, DARK], [0.52, h * 0.5, GREY], [0.5, h * 0.56, METAL], [0.3, h * 0.88, RED], [0, h, RED]]),
     ...around(4, (a) => [rod(polar(a, 0.6, 0.04), polar(a, 0.29, h * 0.9), 0.03, WHITE), box(0.1, 0.14, 0.06, CHROME, polar(a, 0.54, h * 0.3), [0, a, 0])]),

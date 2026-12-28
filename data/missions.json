@@ -19,6 +19,8 @@
     "hints": ["Kreisbahn über 70 km erreichen, dann „Parken“.", "Das geparkte Schiff fliegt weiter, während du neu startest."] },
   { "id": "join", "name": "Treffpunkt", "goal": "An ein eigenes geparktes Schiff andocken", "type": "joined",
     "hints": ["Beide Schiffe brauchen einen Kopplungsstutzen (im Raketenbau oben aufsetzen).", "Das geparkte Schiff als Ziel wählen. Nah dran: prograd ausrichten und mit den Steuerdüsen anlegen: höchstens 3 m, 0.5 m/s, 10°."] },
+  { "id": "build", "name": "Großbaustelle", "goal": "Zwei Schiffe fest mit einer Station verbinden", "type": "assembled", "count": 2,
+    "hints": ["An die Station oder ein eigenes geparktes Schiff andocken, dann „Fest verbinden“: dein Schiff wird ein Modul.", "Jedes Modul bringt Treibstoff, Akkus und Solarzellen mit. Ein Verbindungsknoten schafft vier weitere Anlegeplätze.", "Beim nächsten Start wieder andocken und noch einmal verbinden."] },
   { "id": "relay", "name": "Funkbrücke", "goal": "Über ein geparktes Schiff Funkkontakt halten", "type": "relayed",
     "hints": ["Ein Schiff mit Antenne oder Parabolantenne parken.", "Mit dem nächsten Schiff dorthin fliegen, wo keine Bodenstation in Sicht ist, zum Beispiel hinter den Mond."] },
   { "id": "satellite", "name": "Satellit", "goal": "Eine Sonde mit offenen Solarflügeln um die Heimat parken", "type": "satellite", "body": "home",

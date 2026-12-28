@@ -22,6 +22,9 @@ export const CONDITIONS = {
   docked: (system, s) => s.status === 'docked',
   parked: (system, s) => s.fleet.some((c) => c.status === 'orbit'),
   relayed: (system, s, m, sim) => link(sim)?.length > 0,
+  // A station with `count` ships joined to it.
+  assembled: (system, s, m) => (s.attached?.modules.length ?? 0) >= m.count ||
+    s.fleet.some((c) => (c.modules?.length ?? 1) - 1 >= m.count),
   joined: (system, s) => s.status === 'docked' && s.fleet.some((c) => c.id === s.dockedTo),
   // An uncrewed craft left in orbit around `body` with its wings out.
   satellite: (system, s, m, sim) => s.fleet.some((c) => c.status === 'orbit' && c.body === m.body && c.deploy && !crewed(sim.parts, c.stages)),

@@ -5,6 +5,7 @@ import { mount, footprint } from '../core/mount.js';
 import { reducedMotion } from '../app/settings.js';
 import { grouped, placed, legsAround, merge, rod, shipMaterial, stationPieces } from './models.js';
 import { puff } from './explosion.js';
+import { turn } from '../core/modules.js';
 import { samePart } from '../core/partinfo.js';
 
 const additive = (color, opacity) => new THREE.MeshBasicMaterial({
@@ -184,7 +185,44 @@ export function createShip(catalog, environment) {
   return { group, update, pick, boxOf, get height() { return height; }, get pieces() { return [...solid, ...wings]; } };
 }
 
-export function createStation(environment) {
-  // Built along +Y with the port at the origin.
-  return new THREE.Mesh(merge([{ pieces: stationPieces() }]), shipMaterial(environment));
+// The pieces of a whole ship standing on the origin, as it looks as part of a station.
+function shipPieces(catalog, stages, open) {
+  const { parts, struts } = mount(catalog, cellsOf(catalog, stages));
+  return [
+    ...parts.flatMap((p) => (p.id === 'legs' ? legsAround(footprint(parts)) : placed(grouped(p, open)))),
+    ...struts.map((s) => rod(s.from, s.to, 0.07, 0x6b7385)),
+  ];
+}
+
+// Pieces turned to point along `dir` and moved to `at`.
+function moved(pieces, at, dir) {
+  return pieces.map((piece) => {
+    const position = new Float32Array(piece.position.length), normal = new Float32Array(piece.normal.length);
+    for (let i = 0; i < position.length; i += 3) {
+      const p = turn(dir, [piece.position[i], piece.position[i + 1], piece.position[i + 2]]);
+      const n = turn(dir, [piece.normal[i], piece.normal[i + 1], piece.normal[i + 2]]);
+      for (let k = 0; k < 3; k++) {
+        position[i + k] = p[k] + at[k];
+        normal[i + k] = n[k];
+      }
+    }
+    return { ...piece, position, normal };
+  });
+}
+
+// A station as one mesh: its core and every module joined to it. Its port faces +Y.
+export function createStation(catalog, environment) {
+  const mesh = new THREE.Mesh(new THREE.BufferGeometry(), shipMaterial(environment));
+  let height = 0; // of the port above the mesh's origin
+
+  // `builtin` adds the hull of the station that was there from the start.
+  function build(modules, { builtin = false, open = 0 } = {}) {
+    const groups = builtin ? [moved(stationPieces(), [0, 0, 0], [0, -1, 0])] : [];
+    for (const m of modules) groups.push(moved(shipPieces(catalog, m.stages, open), m.at, m.dir));
+    height = builtin ? 0 : layoutHeight(mount(catalog, cellsOf(catalog, modules[0].stages)).parts.filter((p) => p.face === 'stack'));
+    mesh.geometry.dispose();
+    mesh.geometry = merge(groups.map((pieces) => ({ pieces })));
+  }
+
+  return { group: mesh, build, get height() { return height; } };
 }

@@ -39,7 +39,7 @@ Beide Versionen zeigen auf Touch-Geräten Bildschirmtasten: Flugsteuerung unten,
 - [x] Physik mit festem Takt, exakte Umlaufbahnen, Mond, Zeitraffer
 - [x] Landen und Absturz, Spielstände, offline
 - [x] Manöverknoten mit Vorschau und Countdown (`B`)
-- [x] Dreizehn Missionen mit Hinweisen, zuletzt Satelliten um die Heimat und um den Mond
+- [x] Vierzehn Missionen mit Hinweisen, darunter Stationsbau und Satelliten um die Heimat und um den Mond
 - [x] Atmosphäre, Wiedereintrittshitze, Fallschirm (`P`)
 - [x] Station in 150 km: Rendezvous, Docking, Tanken (`G`), Abdocken (`U`)
 - [x] Eigene Schiffe parken (`4`, stabile Umlaufbahn oder Boden), ein weiteres starten und daran andocken: beide brauchen einen Kopplungsstutzen, Treibstoff fließt in beide Richtungen (`G`, `6`), die Steuerung lässt sich wechseln (`5`)
@@ -75,10 +75,11 @@ Abweichungen vom Plan: Manöver werden mit Tasten statt Ziehgriffen eingestellt.
 
 Die 3D-Version hat dieselben Funktionen, Manöverknoten zusätzlich mit Normal-Anteil. Die Mondbahn ist hier um 6° geneigt.
 
-Ein Teil des Schiffs anklicken oder antippen öffnet seine Karte mit Werten und Knöpfen (Stufe trennen, Fallschirm, Solarflügel, Abdocken und Tanken, Parken, Flagge). Ohne Zielen geht es über „Schiff“ und ‹ ›. Am Bildschirmrand bleiben nur die wichtigsten Anzeigen, der Rest steht hinter „mehr“.
+Ein Teil des Schiffs anklicken oder antippen öffnet seine Karte mit Werten und Knöpfen (Stufe trennen, Fallschirm, Solarflügel, Abdocken und Tanken, Fest verbinden, Parken, Flagge). Ohne Zielen geht es über „Schiff“ und ‹ ›. Am Bildschirmrand bleiben nur die wichtigsten Anzeigen, der Rest steht hinter „mehr“.
 
 Seit Dezember 2026 wird an der 3D-Version weitergebaut. Zusätzlich zur 2D-Version:
 
+- [x] Große Stationen bauen: angedockte Schiffe fest verbinden, Verbindungsknoten und Wohnmodul, gemeinsamer Treibstoff, Strom und Düsengas
 - [x] Explosion mit Trümmern bei hartem Aufprall, auch beim Zusammenstoß mit Station oder Schiff
 - [x] Hitzeschild mit Verschleiß, ungeschützte Außenteile verglühen (die Regeln gelten auch in 2D)
 - [x] 3D-Baukasten: Teile ziehen, einrasten, einschieben, spiegeln, als Modul verschieben, rückgängig

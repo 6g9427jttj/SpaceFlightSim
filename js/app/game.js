@@ -7,6 +7,7 @@ import { createSim, tick, stage, cycleAssist, assistModes, effectiveWarp, limitW
 import { nextStop, skipIndex } from '../core/warp.js';
 import { nodePreview } from '../core/node.js';
 import { target, targetIds, targetState, cycleTarget, STATION } from '../core/station.js';
+import { join, joinProblem } from '../core/modules.js';
 import { park, switchTo, world } from '../core/fleet.js';
 import { designCatalog, checkDesign, STARTER, toCells } from '../core/design.js';
 import { completed } from '../core/missions.js';
@@ -61,10 +62,12 @@ export async function startGame(view) {
   const sound = createSound();
   const bindings = createBindings(`spaceflightsim.${prefix}bindings`);
   let skip = null; // where fast-forward is heading: { t, label }
+  let joining = 0; // until when a second press joins the ship to the station
   const panels = createPanels({
     sim: () => sim, missions, done: () => done, records: () => records, threeD: view.threeD, basis: view.basis,
     tapParts: view.tapParts,
     skip: () => skip,
+    joining: () => performance.now() < joining,
     warn: () => { if (!document.querySelector('dialog[open]')) sound.alarm(); },
   });
 
@@ -181,6 +184,20 @@ export async function startGame(view) {
       say('Flagge gesetzt');
     },
     Digit6: () => transferFuel(sim, 500, true),
+    // Only the action button sends this one. It cannot be undone, so it asks twice.
+    Join: () => {
+      const problem = joinProblem(sim);
+      if (problem) return say(problem);
+      if (performance.now() > joining) {
+        joining = performance.now() + 4000;
+        return say('Noch einmal drücken: das Schiff wird fester Teil der Station');
+      }
+      joining = 0;
+      const done = join(sim);
+      sound.clunk();
+      restart();
+      say(`${done.station}: ${done.count} ${done.count === 1 ? 'Modul' : 'Module'} verbunden`);
+    },
     ...view.actions({ restart, restore: () => restoreFrom('auto') }),
   };
   const keys = createKeyboard(window, (code) => {
@@ -285,7 +302,8 @@ export async function startGame(view) {
     const s = sim.state;
     const aim = target(sim.system, s);
     const all = [
-      { id: STATION, name: 'Station', body: 'home' },
+      // The station's solar wings, joined ones included, are always out.
+      { id: STATION, name: 'Station', body: 'home', modules: s.attached?.modules, deploy: true },
       ...s.fleet,
     ];
     return all.map((o) => {
@@ -295,7 +313,7 @@ export async function startGame(view) {
           : targetState(sim.system, { ...s, body: o.body }, o.id, shown.time);
       return {
         id: o.id, name: o.name, body: o.body, r: at.r, v: at.v, stages: o.stages, panels: o.deploy ? 1 : 0,
-        landed: o.status === 'landed', selected: aim?.id === o.id,
+        landed: o.status === 'landed', selected: aim?.id === o.id, modules: o.modules,
       };
     });
   }

@@ -21,7 +21,7 @@ const TILES = {
   pod: ['Kapsel', '#ff9f43'], tankSmall: ['Tank', '#e8ecf4'], tankLarge: ['Groß-tank', '#c4ccda'],
   booster: ['Boost', '#596070'], vacuum: ['Vak', '#7a8296'], decoupler: ['Trenn', '#333a48'],
   legs: ['Beine', '#9aa3b5'], chute: ['Schirm', '#d9534f'], shield: ['Schild', '#8a5a2b'], port: ['Port', '#8fd3ff'],
-  heavy: ['Haupt', '#4a5163'], nose: ['Spitze', '#d9534f'], gasTank: ['Gas', '#c99a3f'],
+  heavy: ['Haupt', '#4a5163'], nose: ['Spitze', '#d9534f'], gasTank: ['Gas', '#c99a3f'], hub: ['Knoten', '#aab3c5'], habitat: ['Wohnen', '#f2eee6'],
   probe: ['Sonde', '#d9ae55'], solarWing: ['Flügel', '#1f4a8c'], solar: ['Solar', '#2b5c9e'], battery: ['Akku', '#6bbf7a'], antenna: ['Ant.', '#c4ccda'], dish: ['Schüssel', '#c4ccda'],
 };
 const DARK = new Set(['heavy', 'nose', 'booster', 'vacuum', 'decoupler', 'chute', 'shield', 'solar', 'solarWing']);

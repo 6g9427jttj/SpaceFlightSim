@@ -170,7 +170,7 @@ export function designStats(catalog, design) {
   return stages.map((s, i) => ({ deltaV: dv[i] || 0, twr: s.thrust / (totalMass(stages.slice(i)) * 9.81) }));
 }
 
-const RANK = { booster: 0, heavy: 0, vacuum: 0, nose: 8, gasTank: 2, tankSmall: 1, tankLarge: 1, legs: 2, shield: 3, pod: 4, probe: 4, chute: 5, port: 6, decoupler: 7, solar: 2, solarWing: 2, battery: 2, antenna: 2, dish: 2 };
+const RANK = { booster: 0, heavy: 0, vacuum: 0, nose: 8, gasTank: 2, tankSmall: 1, tankLarge: 1, legs: 2, shield: 3, pod: 4, probe: 4, chute: 5, port: 6, decoupler: 7, solar: 2, solarWing: 2, battery: 2, antenna: 2, dish: 2, hub: 3, habitat: 3 };
 
 // The placed parts of a ship in flight.
 export function cellsOf(catalog, stages) {
